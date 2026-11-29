@@ -447,6 +447,23 @@
   list-style: none;
 }
 
+.projectPagination {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 20px;
+  color: #b6b9af;
+  font-size: 12px;
+
+  a {
+    transition: color 150ms ease;
+
+    &:hover {
+      color: #c5f36c;
+    }
+  }
+}
+
 .projectCreateForm {
   display: flex;
   max-width: 470px;

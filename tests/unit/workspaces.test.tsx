@@ -6,12 +6,14 @@ import {
   redirectWorkspaceMembers,
 } from "@/lib/workspaces";
 
-const { findFirst, findMany, findUnique, findUsers } = vi.hoisted(() => ({
-  findFirst: vi.fn(),
-  findMany: vi.fn(),
-  findUnique: vi.fn(),
-  findUsers: vi.fn(),
-}));
+const { findFirst, findMany, findProjectFirst, findUnique, findUsers } =
+  vi.hoisted(() => ({
+    findFirst: vi.fn(),
+    findMany: vi.fn(),
+    findProjectFirst: vi.fn(),
+    findUnique: vi.fn(),
+    findUsers: vi.fn(),
+  }));
 
 vi.mock("next/navigation", () => ({
   redirect: (path: string) => {
@@ -21,6 +23,7 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
+    project: { findFirst: findProjectFirst },
     workspace: {
       findFirst,
       findUnique,
@@ -32,6 +35,7 @@ vi.mock("@/lib/prisma", () => ({
 
 beforeEach(() => {
   findFirst.mockResolvedValue(null);
+  findProjectFirst.mockResolvedValue(null);
 });
 
 describe("workspace routing", () => {
@@ -90,6 +94,7 @@ describe("workspace routing", () => {
           name: "Website",
           description: null,
           archivedAt: null,
+          updatedAt: new Date("2026-01-01"),
         },
       ],
     });
@@ -111,15 +116,92 @@ describe("workspace routing", () => {
             name: true,
             description: true,
             archivedAt: true,
+            updatedAt: true,
           },
           orderBy: [
             { archivedAt: { sort: "asc", nulls: "first" } },
             { updatedAt: "desc" },
+            { id: "asc" },
           ],
+          take: 16,
         },
       },
     });
     expect(workspace?.projects).toHaveLength(1);
+  });
+
+  it("limits workspace projects to 15 and builds cursor navigation", async () => {
+    const updatedAt = new Date("2026-01-01");
+    const projects = Array.from({ length: 16 }, (_, index) => ({
+      id: `project-${String(index + 1).padStart(2, "0")}`,
+      name: `Project ${index + 1}`,
+      description: null,
+      archivedAt: null,
+      updatedAt,
+    }));
+    findUnique.mockResolvedValue({
+      id: "workspace-1",
+      name: "Design",
+      memberships: [{ role: "OWNER" }],
+      projects,
+    });
+
+    const workspace = await getWorkspaceDetails("workspace-1", "user-1");
+
+    expect(workspace?.projects).toHaveLength(15);
+    expect(workspace?.projectPagination).toEqual({
+      hasPrevious: false,
+      hasNext: true,
+    });
+  });
+
+  it("loads the previous project page from its first project cursor", async () => {
+    const updatedAt = new Date("2026-01-01");
+    const projects = Array.from({ length: 16 }, (_, index) => ({
+      id: `project-${String(index + 1).padStart(2, "0")}`,
+      name: `Project ${index + 1}`,
+      description: null,
+      archivedAt: null,
+      updatedAt,
+    }));
+    findProjectFirst.mockResolvedValue({ id: "project-17" });
+    findUnique.mockResolvedValue({
+      id: "workspace-1",
+      name: "Design",
+      memberships: [{ role: "OWNER" }],
+      projects,
+    });
+
+    const workspace = await getWorkspaceDetails("workspace-1", "user-1", {
+      cursor: "project-17",
+      direction: "previous",
+    });
+
+    expect(findProjectFirst).toHaveBeenCalledWith({
+      where: { id: "project-17", workspaceId: "workspace-1" },
+      select: { id: true },
+    });
+    expect(findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: expect.objectContaining({
+          projects: expect.objectContaining({
+            cursor: { id: "project-17" },
+            skip: 1,
+            take: -16,
+          }),
+        }),
+      }),
+    );
+    expect(workspace?.projects.map(({ id }) => id)).toEqual(
+      Array.from(
+        { length: 15 },
+        (_, index) => `project-${String(index + 2).padStart(2, "0")}`,
+      ),
+    );
+    expect(workspace?.projectPagination).toEqual({
+      hasPrevious: true,
+      hasNext: true,
+    });
   });
 
   it("loads a workspace member list with names, emails, and roles", async () => {

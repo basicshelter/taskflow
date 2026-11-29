@@ -52,6 +52,7 @@ describe("workspace details access", () => {
       name: "Design",
       memberships: [],
       projects: [],
+      projectPagination: { hasPrevious: false, hasNext: false },
     });
 
     await expect(
@@ -65,6 +66,7 @@ describe("workspace details access", () => {
     expect(getWorkspaceDetails).toHaveBeenCalledWith(
       "00000000-0000-4000-8000-000000000001",
       "user-1",
+      { cursor: undefined, direction: "next" },
     );
   });
 
@@ -101,6 +103,7 @@ describe("workspace details access", () => {
           archivedAt: null,
         },
       ],
+      projectPagination: { hasPrevious: false, hasNext: true },
     });
 
     const page = await WorkspaceDetailsPage({
@@ -117,6 +120,47 @@ describe("workspace details access", () => {
     expect(markup).toContain("Website");
     expect(markup).toContain("Company site");
     expect(markup).not.toContain("Manage project Website");
+    expect(markup).toContain(
+      'href="?cursor=00000000-0000-4000-8000-000000000002"',
+    );
+  });
+
+  it("uses the cursor from the URL to load the requested project page", async () => {
+    getWorkspaceDetails.mockResolvedValue({
+      id: "00000000-0000-4000-8000-000000000001",
+      name: "Design",
+      memberships: [{ role: "MEMBER" }],
+      projects: [
+        {
+          id: "00000000-0000-4000-8000-000000000003",
+          name: "Second page",
+          description: null,
+          archivedAt: null,
+        },
+      ],
+      projectPagination: { hasPrevious: true, hasNext: false },
+    });
+
+    const page = await WorkspaceDetailsPage({
+      params: Promise.resolve({
+        workspaceId: "00000000-0000-4000-8000-000000000001",
+      }),
+      searchParams: Promise.resolve({
+        cursor: "00000000-0000-4000-8000-000000000002",
+      }),
+    });
+
+    expect(getWorkspaceDetails).toHaveBeenCalledWith(
+      "00000000-0000-4000-8000-000000000001",
+      "user-1",
+      {
+        cursor: "00000000-0000-4000-8000-000000000002",
+        direction: "next",
+      },
+    );
+    expect(renderWorkspacePage(page)).toContain(
+      'href="?cursor=00000000-0000-4000-8000-000000000003&amp;direction=previous"',
+    );
   });
 
   it("shows project settings only to workspace owners and admins", async () => {
@@ -132,6 +176,7 @@ describe("workspace details access", () => {
           archivedAt: null,
         },
       ],
+      projectPagination: { hasPrevious: false, hasNext: false },
     });
 
     const page = await WorkspaceDetailsPage({
@@ -158,6 +203,7 @@ describe("workspace details access", () => {
           archivedAt: new Date("2026-01-01"),
         },
       ],
+      projectPagination: { hasPrevious: false, hasNext: false },
     });
 
     const page = await WorkspaceDetailsPage({

@@ -12,11 +12,17 @@ export const instant = false;
 
 export default async function WorkspaceDetailsPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ workspaceId: string }>;
+  searchParams?: Promise<{
+    cursor?: string | string[];
+    direction?: string | string[];
+  }>;
 }) {
   const { workspaceId } = await params;
   const { user } = await verifySession();
+  const query = (await searchParams) ?? {};
 
   const parsedWorkspaceId = z.uuid().safeParse(workspaceId);
 
@@ -24,7 +30,15 @@ export default async function WorkspaceDetailsPage({
     notFound();
   }
 
-  const workspace = await getWorkspaceDetails(parsedWorkspaceId.data, user.id);
+  const parsedCursor =
+    typeof query.cursor === "string" ? z.uuid().safeParse(query.cursor) : null;
+  const cursor = parsedCursor?.success ? parsedCursor.data : undefined;
+  const direction =
+    cursor && query.direction === "previous" ? "previous" : "next";
+  const workspace = await getWorkspaceDetails(parsedWorkspaceId.data, user.id, {
+    cursor,
+    direction,
+  });
 
   if (!workspace) {
     notFound();
@@ -100,6 +114,32 @@ export default async function WorkspaceDetailsPage({
                 </li>
               ))}
             </ul>
+            {(workspace.projectPagination.hasPrevious ||
+              workspace.projectPagination.hasNext) && (
+              <nav
+                aria-label="Project pages"
+                className={styles.projectPagination}
+              >
+                {workspace.projectPagination.hasPrevious && (
+                  <Link
+                    href={`?cursor=${workspace.projects[0].id}&direction=previous`}
+                    rel="prev"
+                  >
+                    Previous projects
+                  </Link>
+                )}
+                {workspace.projectPagination.hasNext && (
+                  <Link
+                    href={`?cursor=${
+                      workspace.projects[workspace.projects.length - 1].id
+                    }`}
+                    rel="next"
+                  >
+                    Next projects
+                  </Link>
+                )}
+              </nav>
+            )}
           </>
         ) : (
           <div className={styles.projectEmpty}>

@@ -1,6 +1,15 @@
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 
+const PROJECTS_PER_PAGE = 15;
+
+type ProjectPageDirection = "next" | "previous";
+
+type GetWorkspaceDetailsOptions = {
+  cursor?: string;
+  direction?: ProjectPageDirection;
+};
+
 export async function redirectWorkspaceMembers(userId: string) {
   const membership = await prisma.workspaceMembership.findFirst({
     where: { userId },
@@ -28,8 +37,23 @@ export function getWorkspaceMemberships(userId: string) {
   });
 }
 
-export function getWorkspaceDetails(workspaceId: string, userId: string) {
-  return prisma.workspace.findUnique({
+export async function getWorkspaceDetails(
+  workspaceId: string,
+  userId: string,
+  { cursor, direction = "next" }: GetWorkspaceDetailsOptions = {},
+) {
+  let validCursor = cursor;
+
+  if (cursor) {
+    const cursorProject = await prisma.project.findFirst({
+      where: { id: cursor, workspaceId },
+      select: { id: true },
+    });
+    validCursor = cursorProject?.id;
+  }
+
+  const pageDirection = validCursor ? direction : "next";
+  const workspace = await prisma.workspace.findUnique({
     where: { id: workspaceId },
     select: {
       id: true,
@@ -44,14 +68,64 @@ export function getWorkspaceDetails(workspaceId: string, userId: string) {
           name: true,
           description: true,
           archivedAt: true,
+          updatedAt: true,
         },
         orderBy: [
           { archivedAt: { sort: "asc", nulls: "first" } },
           { updatedAt: "desc" },
+          { id: "asc" },
         ],
+        ...(validCursor && {
+          cursor: { id: validCursor },
+          skip: 1,
+        }),
+        take:
+          pageDirection === "previous"
+            ? -(PROJECTS_PER_PAGE + 1)
+            : PROJECTS_PER_PAGE + 1,
       },
     },
   });
+
+  if (!workspace) {
+    return null;
+  }
+
+  const orderedProjects = [...workspace.projects].sort((a, b) => {
+    if (a.archivedAt === null && b.archivedAt !== null) {
+      return -1;
+    }
+
+    if (a.archivedAt !== null && b.archivedAt === null) {
+      return 1;
+    }
+
+    if (a.archivedAt && b.archivedAt) {
+      const archivedAtOrder = a.archivedAt.getTime() - b.archivedAt.getTime();
+      if (archivedAtOrder !== 0) {
+        return archivedAtOrder;
+      }
+    }
+
+    const updatedAtOrder = b.updatedAt.getTime() - a.updatedAt.getTime();
+    return updatedAtOrder || a.id.localeCompare(b.id);
+  });
+  const hasExtraProject = orderedProjects.length > PROJECTS_PER_PAGE;
+  const projects =
+    pageDirection === "previous"
+      ? orderedProjects.slice(-PROJECTS_PER_PAGE)
+      : orderedProjects.slice(0, PROJECTS_PER_PAGE);
+
+  return {
+    ...workspace,
+    projects,
+    projectPagination: {
+      hasPrevious:
+        pageDirection === "previous" ? hasExtraProject : Boolean(validCursor),
+      hasNext:
+        pageDirection === "previous" ? Boolean(validCursor) : hasExtraProject,
+    },
+  };
 }
 
 export async function getWorkspaceMembersForWorkspaces(workspaceIds: string[]) {
