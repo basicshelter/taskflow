@@ -18,9 +18,187 @@ test("groups tasks into their status columns and collapses the project header", 
     await expect(column.getByRole("heading", { name: task })).toBeVisible();
   }
 
+  const updatePayloads: Record<string, unknown>[] = [];
+  await page.route("**/api/v1/tasks/task-2", async (route) => {
+    if (route.request().method() === "PATCH") {
+      updatePayloads.push(
+        route.request().postDataJSON() as Record<string, unknown>,
+      );
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({}),
+      });
+      return;
+    }
+
+    await route.fulfill({ status: 204 });
+  });
+
+  await page.getByRole("button", { name: "Build layout" }).click();
+  const taskDialog = page.getByRole("dialog");
+  await expect(taskDialog).toHaveAccessibleName("Build layout");
+  await expect(
+    taskDialog.getByRole("textbox", { name: "Description" }),
+  ).toHaveValue("Build the responsive page layout.");
+  await expect(taskDialog.getByLabel("Status")).toHaveValue("IN_PROGRESS");
+  await expect(taskDialog.getByLabel("Priority")).toHaveValue("HIGH");
+  await expect(taskDialog.locator("p")).toHaveText("Alex");
+  await expect(taskDialog.getByLabel("Assignee")).toHaveValue("user-2");
+  await expect(taskDialog.getByLabel("Due date")).toHaveValue("2026-11-15");
+  const taskMain = taskDialog.getByRole("region", {
+    name: "Task title and description",
+  });
+  const taskSidebar = taskDialog.getByRole("complementary", {
+    name: "Task information",
+  });
+  const mainBounds = await taskMain.boundingBox();
+  const sidebarBounds = await taskSidebar.boundingBox();
+  const dialogBounds = await taskDialog.boundingBox();
+  const viewport = page.viewportSize();
+  if (!mainBounds || !sidebarBounds || !dialogBounds || !viewport) {
+    throw new Error("Task details layout should be visible in the viewport.");
+  }
+  expect(sidebarBounds.x).toBeGreaterThan(mainBounds.x + mainBounds.width);
+  expect(
+    Math.abs(dialogBounds.x + dialogBounds.width / 2 - viewport.width / 2),
+  ).toBeLessThan(2);
+  expect(
+    Math.abs(dialogBounds.y + dialogBounds.height / 2 - viewport.height / 2),
+  ).toBeLessThan(2);
+  const closeBounds = await taskDialog
+    .getByRole("button", { name: "Close task details" })
+    .boundingBox();
+  if (!closeBounds) {
+    throw new Error("Task details close button should be visible.");
+  }
+  expect(closeBounds.x).toBeGreaterThan(
+    dialogBounds.x + dialogBounds.width - 80,
+  );
+  expect(closeBounds.y).toBeLessThan(dialogBounds.y + 55);
+
+  await page.mouse.click(5, 5);
+  await expect(taskDialog).not.toBeVisible();
+  await page.getByRole("button", { name: "Build layout" }).click();
+  const reopenedTaskDialog = page.getByRole("dialog");
+  await expect(reopenedTaskDialog).toHaveAccessibleName("Build layout");
+
+  const titleField = reopenedTaskDialog.getByRole("textbox", {
+    name: "Title",
+  });
+  await titleField.fill("Build layout improved");
+  await titleField.evaluate((element) => {
+    if (element instanceof HTMLElement) element.blur();
+  });
+  await expect.poll(() => updatePayloads.length).toBe(1);
+  await expect(
+    reopenedTaskDialog.getByText("Saving changes..."),
+  ).not.toBeVisible();
+  expect(updatePayloads[0]).toEqual({ title: "Build layout improved" });
+
+  const statusField = reopenedTaskDialog.getByLabel("Status");
+  await statusField.focus();
+  await statusField.selectOption("DONE");
+  await statusField.evaluate((element) => {
+    if (element instanceof HTMLElement) element.blur();
+  });
+  await expect.poll(() => updatePayloads.length).toBe(2);
+  await expect(
+    reopenedTaskDialog.getByText("Saving changes..."),
+  ).not.toBeVisible();
+  expect(updatePayloads[1]).toEqual({ status: "DONE" });
+
+  const priorityField = reopenedTaskDialog.getByLabel("Priority");
+  await priorityField.focus();
+  await priorityField.selectOption("URGENT");
+  await priorityField.evaluate((element) => {
+    if (element instanceof HTMLElement) element.blur();
+  });
+  await expect.poll(() => updatePayloads.length).toBe(3);
+  await expect(
+    reopenedTaskDialog.getByText("Saving changes..."),
+  ).not.toBeVisible();
+  expect(updatePayloads[2]).toEqual({ priority: "URGENT" });
+
+  const dueDateField = reopenedTaskDialog.getByLabel("Due date");
+  await dueDateField.fill("2026-11-20");
+  await dueDateField.evaluate((element) => {
+    if (element instanceof HTMLElement) element.blur();
+  });
+  await expect.poll(() => updatePayloads.length).toBe(4);
+  await expect(
+    reopenedTaskDialog.getByText("Saving changes..."),
+  ).not.toBeVisible();
+  expect(updatePayloads[3]).toEqual({ dueDate: "2026-11-20" });
+
+  const assigneeField = reopenedTaskDialog.getByLabel("Assignee");
+  await assigneeField.focus();
+  await assigneeField.selectOption("user-1");
+  await assigneeField.evaluate((element) => {
+    if (element instanceof HTMLElement) element.blur();
+  });
+  await expect.poll(() => updatePayloads.length).toBe(5);
+  await expect(
+    reopenedTaskDialog.getByText("Saving changes..."),
+  ).not.toBeVisible();
+  expect(updatePayloads[4]).toEqual({ assigneeId: "user-1" });
+
+  await reopenedTaskDialog
+    .getByRole("textbox", { name: "Description" })
+    .fill("Revised responsive layout details.");
+  await expect(reopenedTaskDialog.getByText("Unsaved changes")).toBeVisible();
+  await reopenedTaskDialog
+    .getByRole("button", { name: "Save description" })
+    .click();
+  await expect.poll(() => updatePayloads.length).toBe(6);
+  expect(updatePayloads[5]).toEqual({
+    description: "Revised responsive layout details.",
+  });
+  await expect(
+    reopenedTaskDialog.getByText("Unsaved changes"),
+  ).not.toBeVisible();
+  await expect(
+    reopenedTaskDialog.getByRole("heading", {
+      name: "Build layout improved",
+    }),
+  ).toBeVisible();
+
+  await reopenedTaskDialog.getByRole("button", { name: "Delete task" }).click();
+  await reopenedTaskDialog
+    .getByRole("button", { name: "Confirm delete" })
+    .click();
+  await expect(reopenedTaskDialog).not.toBeVisible();
+
+  await page.getByRole("button", { name: "Create task" }).click();
+  const createDialog = page.getByRole("dialog", { name: "Create task" });
+  await expect(createDialog).toBeVisible();
+  await page.mouse.click(5, 5);
+  await expect(createDialog).not.toBeVisible();
+
   await page.getByRole("button", { name: "Collapse header" }).click();
   await expect(page.getByRole("button", { name: "Show header" })).toBeVisible();
+  await expect(
+    page.locator("header").getByRole("button", { name: "Create task" }),
+  ).toBeVisible();
+  await expect(
+    page.locator("main > section").getByRole("button", { name: "Create task" }),
+  ).toHaveCount(0);
+  await page
+    .locator("header")
+    .getByRole("button", { name: "Create task" })
+    .click();
+  await expect(page.getByRole("dialog", { name: "Create task" })).toBeVisible();
+  await page.mouse.click(5, 5);
+  await expect(
+    page.getByRole("dialog", { name: "Create task" }),
+  ).not.toBeVisible();
   await page.getByRole("button", { name: "Show header" }).click();
+  await expect(
+    page.locator("main > section").getByRole("button", { name: "Create task" }),
+  ).toBeVisible();
+  await expect(
+    page.locator("header").getByRole("button", { name: "Create task" }),
+  ).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Collapse header" }),
   ).toBeVisible();

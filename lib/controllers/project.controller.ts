@@ -1,4 +1,8 @@
-import type { TaskStatus } from "@/generated/prisma/client";
+import type {
+  Prisma,
+  TaskPriority,
+  TaskStatus,
+} from "@/generated/prisma/client";
 import { HttpError, HttpErrorMessage } from "@/lib/api";
 import { ApplicationErrorKind } from "@/lib/application-errors";
 import { prisma } from "@/lib/prisma";
@@ -13,6 +17,192 @@ export const ProjectErrorKind = {
 } as const;
 
 export const ProjectResultKind = ProjectErrorKind;
+
+type CreateTaskInput = {
+  projectId: string;
+  userId: string;
+  title: string;
+  description?: string | null;
+  status?: TaskStatus;
+  priority?: TaskPriority;
+  dueDate?: Date | null;
+};
+
+export async function createTask({
+  projectId,
+  userId,
+  title,
+  description,
+  status = "TODO",
+  priority = "MEDIUM",
+  dueDate,
+}: CreateTaskInput) {
+  return prisma.$transaction(async (tx) => {
+    const project = await tx.project.findUnique({
+      where: { id: projectId },
+      select: {
+        id: true,
+        archivedAt: true,
+        workspace: {
+          select: {
+            memberships: {
+              where: { userId },
+              select: { userId: true },
+            },
+          },
+        },
+      },
+    });
+
+    if (!project) {
+      throw new HttpError(HttpErrorMessage.ProjectNotFound, 404);
+    }
+
+    if (!project.workspace.memberships.length) {
+      throw new HttpError(HttpErrorMessage.MembershipRequired, 403);
+    }
+
+    if (project.archivedAt) {
+      throw new HttpError(HttpErrorMessage.ProjectArchived, 409);
+    }
+
+    const lastPosition = await tx.task.aggregate({
+      where: { projectId },
+      _max: { position: true },
+    });
+
+    return tx.task.create({
+      data: {
+        projectId,
+        title,
+        description: description || null,
+        createdById: userId,
+        status,
+        priority,
+        ...(dueDate && { dueDate }),
+        position: (lastPosition._max.position ?? -1) + 1,
+      },
+      select: { id: true },
+    });
+  });
+}
+
+type ManageTaskInput = {
+  taskId: string;
+  userId: string;
+};
+
+async function requireTaskWorkspaceMember(
+  tx: Prisma.TransactionClient,
+  { taskId, userId }: ManageTaskInput,
+) {
+  const task = await tx.task.findUnique({
+    where: { id: taskId },
+    select: {
+      id: true,
+      project: {
+        select: {
+          id: true,
+          archivedAt: true,
+          workspaceId: true,
+          workspace: {
+            select: {
+              memberships: {
+                where: { userId },
+                select: { userId: true },
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+
+  if (!task) {
+    throw new HttpError("Task not found.", 404);
+  }
+
+  if (!task.project.workspace.memberships.length) {
+    throw new HttpError(HttpErrorMessage.MembershipRequired, 403);
+  }
+
+  if (task.project.archivedAt) {
+    throw new HttpError(HttpErrorMessage.ProjectArchived, 409);
+  }
+
+  return task;
+}
+
+type UpdateTaskInput = ManageTaskInput & {
+  title?: string;
+  description?: string | null;
+  status?: TaskStatus;
+  priority?: TaskPriority;
+  dueDate?: Date | null;
+  assigneeId?: string | null;
+};
+
+export async function updateTask({
+  taskId,
+  userId,
+  title,
+  description,
+  status,
+  priority,
+  dueDate,
+  assigneeId,
+}: UpdateTaskInput) {
+  return prisma.$transaction(async (tx) => {
+    const task = await requireTaskWorkspaceMember(tx, { taskId, userId });
+
+    if (assigneeId) {
+      const assigneeMembership = await tx.workspaceMembership.findUnique({
+        where: {
+          workspaceId_userId: {
+            workspaceId: task.project.workspaceId,
+            userId: assigneeId,
+          },
+        },
+        select: { userId: true },
+      });
+
+      if (!assigneeMembership) {
+        throw new HttpError(
+          "The assignee must be a member of this workspace.",
+          400,
+        );
+      }
+    }
+
+    return tx.task.update({
+      where: { id: taskId },
+      data: {
+        ...(title !== undefined && { title }),
+        ...(description !== undefined && { description: description || null }),
+        ...(status !== undefined && { status }),
+        ...(priority !== undefined && { priority }),
+        ...(dueDate !== undefined && { dueDate }),
+        ...(assigneeId !== undefined && { assigneeId }),
+      },
+      select: {
+        id: true,
+        title: true,
+        description: true,
+        status: true,
+        priority: true,
+        dueDate: true,
+        assigneeId: true,
+      },
+    });
+  });
+}
+
+export async function deleteTask({ taskId, userId }: ManageTaskInput) {
+  return prisma.$transaction(async (tx) => {
+    await requireTaskWorkspaceMember(tx, { taskId, userId });
+    await tx.task.delete({ where: { id: taskId } });
+  });
+}
 
 type CreateProjectInput = {
   workspaceId: string;
@@ -144,11 +334,17 @@ type GetProjectDetailsResult =
         name: string;
         description: string | null;
         isArchived: boolean;
+        workspaceMembers: Array<{ id: string; name: string }>;
         tasks: Array<{
           id: string;
           title: string;
           description: string | null;
           status: TaskStatus;
+          priority: TaskPriority;
+          dueDate: Date | null;
+          assigneeId: string | null;
+          creatorName: string | null;
+          assigneeName: string | null;
         }>;
       };
       workspaceId: string;
@@ -195,6 +391,10 @@ export async function getProjectDetails({
           title: true,
           description: true,
           status: true,
+          priority: true,
+          dueDate: true,
+          createdById: true,
+          assigneeId: true,
         },
         orderBy: [{ position: "asc" }, { createdAt: "asc" }],
       },
@@ -205,6 +405,30 @@ export async function getProjectDetails({
     return { kind: ProjectErrorKind.ProjectNotFound };
   }
 
+  const workspaceMemberships = await prisma.workspaceMembership.findMany({
+    where: { workspaceId: project.workspaceId },
+    select: { userId: true },
+  });
+  const taskUserIds = [
+    ...new Set([
+      ...workspaceMemberships.map((membership) => membership.userId),
+      ...project.tasks.flatMap((task) =>
+        [task.createdById, task.assigneeId].filter(
+          (userId): userId is string => userId !== null,
+        ),
+      ),
+    ]),
+  ];
+  const taskUsers = taskUserIds.length
+    ? await prisma.user.findMany({
+        where: { id: { in: taskUserIds } },
+        select: { id: true, name: true },
+      })
+    : [];
+  const taskUserNames = new Map(
+    taskUsers.map((taskUser) => [taskUser.id, taskUser.name]),
+  );
+
   return {
     kind: ProjectErrorKind.Found,
     project: {
@@ -212,7 +436,23 @@ export async function getProjectDetails({
       name: project.name,
       description: project.description,
       isArchived: project.archivedAt !== null,
-      tasks: project.tasks,
+      workspaceMembers: workspaceMemberships.flatMap((membership) => {
+        const name = taskUserNames.get(membership.userId);
+        return name ? [{ id: membership.userId, name }] : [];
+      }),
+      tasks: project.tasks.map((task) => ({
+        id: task.id,
+        title: task.title,
+        description: task.description,
+        status: task.status,
+        priority: task.priority,
+        dueDate: task.dueDate,
+        assigneeId: task.assigneeId,
+        creatorName: taskUserNames.get(task.createdById) ?? null,
+        assigneeName: task.assigneeId
+          ? (taskUserNames.get(task.assigneeId) ?? null)
+          : null,
+      })),
     },
     workspaceId: project.workspaceId,
   };

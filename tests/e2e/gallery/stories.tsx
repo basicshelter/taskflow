@@ -50,42 +50,73 @@ function ProjectForm() {
 }
 
 function ProjectBoardStory() {
+  const queryClient = new QueryClient({
+    defaultOptions: { mutations: { retry: false } },
+  });
+
   return (
-    <ProjectBoard
-      project={{
-        name: "Website",
-        description: "Redesign the company website.",
-        isArchived: false,
-        tasks: [
-          {
-            id: "task-1",
-            title: "Write copy",
-            description: null,
-            status: "TODO",
-          },
-          {
-            id: "task-2",
-            title: "Build layout",
-            description: null,
-            status: "IN_PROGRESS",
-          },
-          {
-            id: "task-3",
-            title: "Review design",
-            description: null,
-            status: "IN_REVIEW",
-          },
-          {
-            id: "task-4",
-            title: "Publish site",
-            description: null,
-            status: "DONE",
-          },
-        ],
-      }}
-      userName="Alex"
-      workspaceId="workspace-1"
-    />
+    <QueryClientProvider client={queryClient}>
+      <ProjectBoard
+        project={{
+          id: "project-1",
+          name: "Website",
+          description: "Redesign the company website.",
+          isArchived: false,
+          workspaceMembers: [
+            { id: "user-1", name: "Alex" },
+            { id: "user-2", name: "Taylor" },
+          ],
+          tasks: [
+            {
+              id: "task-1",
+              title: "Write copy",
+              description: null,
+              status: "TODO",
+              priority: "MEDIUM",
+              dueDate: null,
+              assigneeId: null,
+              creatorName: "Alex",
+              assigneeName: null,
+            },
+            {
+              id: "task-2",
+              title: "Build layout",
+              description: "Build the responsive page layout.",
+              status: "IN_PROGRESS",
+              priority: "HIGH",
+              dueDate: new Date("2026-11-15T00:00:00.000Z"),
+              assigneeId: "user-2",
+              creatorName: "Alex",
+              assigneeName: "Taylor",
+            },
+            {
+              id: "task-3",
+              title: "Review design",
+              description: null,
+              status: "IN_REVIEW",
+              priority: "LOW",
+              dueDate: null,
+              assigneeId: null,
+              creatorName: "Alex",
+              assigneeName: null,
+            },
+            {
+              id: "task-4",
+              title: "Publish site",
+              description: null,
+              status: "DONE",
+              priority: "URGENT",
+              dueDate: null,
+              assigneeId: null,
+              creatorName: "Alex",
+              assigneeName: null,
+            },
+          ],
+        }}
+        userName="Alex"
+        workspaceId="workspace-1"
+      />
+    </QueryClientProvider>
   );
 }
 

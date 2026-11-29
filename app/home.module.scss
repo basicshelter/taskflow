@@ -1088,6 +1088,13 @@
   }
 }
 
+.compactCreateTaskButton {
+  min-height: 32px;
+  flex: 0 0 auto;
+  padding: 0 10px;
+  font-size: 11px;
+}
+
 .board {
   display: grid;
   min-height: 0;
@@ -1168,7 +1175,44 @@
   margin-top: 0;
 }
 
+.boardToolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 18px;
+}
+
+.createTaskButton {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid rgba(197, 243, 108, 0.35);
+  border-radius: 7px;
+  background: rgba(197, 243, 108, 0.1);
+  color: #d1f58e;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  transition: background 150ms ease, border-color 150ms ease;
+
+  &:hover:not(:disabled),
+  &:focus-visible {
+    border-color: rgba(197, 243, 108, 0.65);
+    background: rgba(197, 243, 108, 0.16);
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgba(197, 243, 108, 0.65);
+    outline-offset: 3px;
+  }
+
+  &:disabled {
+    cursor: wait;
+    opacity: 0.65;
+  }
+}
+
 .taskCard {
+  display: block;
+  width: 100%;
   height: 82px;
   flex: 0 0 82px;
   overflow: hidden;
@@ -1176,6 +1220,22 @@
   border: 1px solid rgba(236, 240, 230, 0.09);
   border-radius: 7px;
   background: rgba(16, 17, 15, 0.72);
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  transition: border-color 150ms ease, background 150ms ease;
+
+  &:hover,
+  &:focus-visible {
+    border-color: rgba(197, 243, 108, 0.38);
+    background: rgba(30, 33, 28, 0.88);
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgba(197, 243, 108, 0.65);
+    outline-offset: 2px;
+  }
 
   h3 {
     overflow: hidden;
@@ -1198,6 +1258,294 @@
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
   }
+}
+
+.taskDialog {
+  width: min(520px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border: 1px solid rgba(236, 240, 230, 0.16);
+  border-radius: 12px;
+  background: #191b17;
+  color: #eaede4;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55);
+
+  &::backdrop {
+    background: rgba(5, 6, 5, 0.76);
+    backdrop-filter: blur(3px);
+  }
+}
+
+.taskDetailsDialog {
+  width: min(840px, calc(100vw - 32px));
+}
+
+.taskDialogContent {
+  position: relative;
+  display: grid;
+  gap: 18px;
+  padding: 24px;
+}
+
+.taskDetailsLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(190px, 0.62fr);
+  gap: 26px;
+}
+
+.taskDetailsMain {
+  min-width: 0;
+  display: grid;
+  gap: 13px;
+  align-content: start;
+}
+
+.taskDescriptionField textarea {
+  min-height: 200px;
+  max-height: min(55vh, 480px);
+  overflow: auto;
+  line-height: 1.7;
+  scrollbar-color: rgba(197, 243, 108, 0.38) transparent;
+  scrollbar-width: thin;
+}
+
+.taskDescriptionUnsaved,
+.taskSaveStatus {
+  color: #858b7e;
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.taskDescriptionSave {
+  justify-self: start;
+  padding: 5px 8px;
+  border: 1px solid rgba(235, 239, 226, 0.13);
+  border-radius: 5px;
+  background: rgba(235, 239, 226, 0.04);
+  color: #b6b9af;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  transition: border-color 150ms ease, color 150ms ease;
+
+  &:hover:not(:disabled),
+  &:focus-visible {
+    border-color: rgba(197, 243, 108, 0.4);
+    color: #d1f58e;
+  }
+
+  &:disabled {
+    cursor: wait;
+    opacity: 0.65;
+  }
+}
+
+.taskDetailsSidebar {
+  min-width: 0;
+  padding-left: 22px;
+  border-left: 1px solid rgba(236, 240, 230, 0.1);
+}
+
+.taskDialogHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+
+  h2 {
+    padding-right: 38px;
+    color: #f2f3ed;
+    font-size: 20px;
+    font-weight: 550;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+}
+
+.taskDetailsHeader {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid rgba(236, 240, 230, 0.1);
+
+  h2 {
+    min-width: 0;
+    padding-right: 10px;
+    color: #f2f3ed;
+    font-size: 20px;
+    font-weight: 550;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+}
+
+.taskDialogClose {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid rgba(235, 239, 226, 0.14);
+  border-radius: 6px;
+  background: transparent;
+  color: #b6b9af;
+  cursor: pointer;
+  font-size: 20px;
+
+  &:hover,
+  &:focus-visible {
+    border-color: rgba(197, 243, 108, 0.4);
+    color: #d1f58e;
+  }
+}
+
+.taskDetailsList {
+  display: grid;
+  gap: 0;
+  margin: 0;
+
+  > div,
+  > label {
+    display: grid;
+    gap: 6px;
+    padding: 13px 0;
+    border-bottom: 1px solid rgba(236, 240, 230, 0.08);
+
+    &:first-child {
+      padding-top: 2px;
+    }
+  }
+
+  dt {
+    color: #9a9d94;
+    font-size: 12px;
+  }
+
+  dd {
+    min-width: 0;
+    margin: 0;
+    color: #dce0d4;
+    font-size: 13px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+}
+
+.taskFormField {
+  display: grid;
+  gap: 7px;
+  color: #b6b9af;
+  font-size: 12px;
+
+  input,
+  textarea,
+  select {
+    width: 100%;
+    min-height: 40px;
+    padding: 9px 11px;
+    border: 1px solid rgba(235, 239, 226, 0.15);
+    border-radius: 6px;
+    background: #10110f;
+    color: #eaede4;
+    font: inherit;
+    font-size: 13px;
+  }
+
+  textarea {
+    resize: vertical;
+  }
+
+  p {
+    margin: 0;
+    color: #dce0d4;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    border-color: rgba(197, 243, 108, 0.5);
+    outline: 2px solid rgba(197, 243, 108, 0.3);
+    outline-offset: 1px;
+  }
+}
+
+.taskEditActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(236, 240, 230, 0.1);
+}
+
+.taskSaveStatus {
+  margin: 0;
+}
+
+.taskDeleteConfirmation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  color: #dce0d4;
+  font-size: 12px;
+}
+
+.taskDeleteButton,
+.taskCancelButton {
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid rgba(235, 239, 226, 0.14);
+  border-radius: 6px;
+  background: transparent;
+  color: #c1c4ba;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+
+  &:disabled {
+    cursor: wait;
+    opacity: 0.6;
+  }
+}
+
+.taskDeleteButton {
+  border-color: rgba(255, 125, 108, 0.3);
+  color: #ff9a8b;
+
+  &:hover:not(:disabled),
+  &:focus-visible {
+    border-color: rgba(255, 125, 108, 0.65);
+    background: rgba(255, 125, 108, 0.08);
+  }
+}
+
+.taskCancelButton {
+  &:hover:not(:disabled),
+  &:focus-visible {
+    border-color: rgba(235, 239, 226, 0.32);
+    color: #eaede4;
+  }
+}
+
+.taskFormRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.taskCreateError {
+  margin: 0;
+  color: #ff9a8b;
+  font-size: 12px;
 }
 
 .emptyColumn {
@@ -1530,6 +1878,31 @@
 
   .projectPageHeader {
     padding: 10px 0;
+  }
+
+  .taskDetailsLayout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .taskDetailsSidebar {
+    padding-top: 12px;
+    padding-left: 0;
+    border-top: 1px solid rgba(236, 240, 230, 0.1);
+    border-left: 0;
+  }
+
+  .taskDialogContent {
+    padding: 20px;
+  }
+
+  .taskEditActions {
+    align-items: stretch;
+    flex-direction: column-reverse;
+  }
+
+  .taskEditActions > .createTaskButton {
+    width: 100%;
   }
 
   .projectPageHeaderCollapsed {
