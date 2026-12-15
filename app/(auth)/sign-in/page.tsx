@@ -6,6 +6,7 @@ export const metadata: Metadata = {
   description: "Sign in to your Taskflow workspace.",
 };
 
-export default function SignInPage() {
+const SignInPage = () => {
   return <AuthForm mode="sign-in" />;
-}
+};
+export default SignInPage;

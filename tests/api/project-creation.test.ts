@@ -32,7 +32,7 @@ beforeEach(() => {
   createProject.mockResolvedValue({ id: "project-1" });
 });
 
-function createRequest(body: string) {
+const createRequest = (body: string) => {
   return new Request(
     `http://localhost/api/v1/workspaces/${workspaceId}/projects`,
     {
@@ -41,13 +41,13 @@ function createRequest(body: string) {
       body,
     },
   );
-}
+};
 
-function createProjectRequest() {
+const createProjectRequest = () => {
   return POST(createRequest(JSON.stringify({ name: "  Website  " })), {
     params: Promise.resolve({ workspaceId }),
   });
-}
+};
 
 describe("project creation endpoint", () => {
   it("allows workspace owners to create projects", async () => {

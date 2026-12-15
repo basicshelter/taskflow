@@ -4,7 +4,7 @@ export class TaskCreateError extends Error {
   }
 }
 
-export function getTaskCreateErrorMessage(error: Error) {
+export const getTaskCreateErrorMessage = (error: Error) => {
   if (error instanceof TaskCreateError) {
     if (error.status === 401) {
       return "Please sign in again to create a task.";
@@ -30,7 +30,7 @@ export function getTaskCreateErrorMessage(error: Error) {
   }
 
   return error.message || "Unable to create the task. Please try again.";
-}
+};
 
 export class TaskMutationError extends Error {
   constructor(readonly status: number) {
@@ -44,7 +44,7 @@ export class TaskOrderError extends Error {
   }
 }
 
-export function getTaskOrderErrorMessage(error: Error) {
+export const getTaskOrderErrorMessage = (error: Error) => {
   if (error instanceof TaskOrderError) {
     if (error.status === 401) {
       return "Please sign in again to reorder tasks.";
@@ -70,12 +70,12 @@ export function getTaskOrderErrorMessage(error: Error) {
   }
 
   return error.message || "Unable to save task order. Please try again.";
-}
+};
 
-export function getTaskMutationErrorMessage(
+export const getTaskMutationErrorMessage = (
   error: Error,
   action: "update" | "delete",
-) {
+) => {
   const actionLabel = action === "update" ? "update" : "delete";
 
   if (error instanceof TaskMutationError) {
@@ -105,4 +105,4 @@ export function getTaskMutationErrorMessage(
   return (
     error.message || `Unable to ${actionLabel} this task. Please try again.`
   );
-}
+};

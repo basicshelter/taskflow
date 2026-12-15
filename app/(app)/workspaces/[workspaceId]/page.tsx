@@ -10,7 +10,7 @@ import { getWorkspaceDetails } from "@/lib/workspaces";
 
 export const instant = false;
 
-export default async function WorkspaceDetailsPage({
+const WorkspaceDetailsPage = async ({
   params,
   searchParams,
 }: {
@@ -19,7 +19,7 @@ export default async function WorkspaceDetailsPage({
     cursor?: string | string[];
     direction?: string | string[];
   }>;
-}) {
+}) => {
   const { workspaceId } = await params;
   const { user } = await verifySession();
   const query = (await searchParams) ?? {};
@@ -166,4 +166,5 @@ export default async function WorkspaceDetailsPage({
       </section>
     </AdaptiveListPage>
   );
-}
+};
+export default WorkspaceDetailsPage;

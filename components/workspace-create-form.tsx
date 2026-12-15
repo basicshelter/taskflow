@@ -5,8 +5,12 @@ import axios from "axios";
 import { useRouter } from "next/navigation";
 import type { SubmitEvent } from "react";
 import styles from "@/app/home.module.scss";
+import {
+  getWorkspaceCreateErrorMessage,
+  WorkspaceCreateError,
+} from "@/helpers/workspace-create.helper";
 
-export function WorkspaceCreateForm() {
+export const WorkspaceCreateForm = () => {
   const router = useRouter();
   const createWorkspace = useMutation<void, Error, string>({
     mutationFn: async (name) => {
@@ -25,11 +29,11 @@ export function WorkspaceCreateForm() {
     onSuccess: () => router.replace("/workspaces"),
   });
 
-  function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
+  const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
     createWorkspace.mutate(String(formData.get("name") ?? ""));
-  }
+  };
 
   return (
     <form className={styles.workspaceCreateForm} onSubmit={handleSubmit}>
@@ -62,26 +66,4 @@ export function WorkspaceCreateForm() {
       )}
     </form>
   );
-}
-
-class WorkspaceCreateError extends Error {
-  constructor(readonly status: number) {
-    super("Unable to create your workspace. Please try again.");
-  }
-}
-
-function getWorkspaceCreateErrorMessage(error: Error) {
-  if (error instanceof WorkspaceCreateError) {
-    if (error.status === 401) {
-      return "Please sign in again to create a workspace.";
-    }
-
-    if (error.status === 400) {
-      return "Enter a workspace name between 2 and 100 characters.";
-    }
-
-    return "Unable to create your workspace. Please try again.";
-  }
-
-  return error.message || "Unable to create your workspace. Please try again.";
-}
+};

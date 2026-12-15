@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   description: "Plan your projects and keep your team's work moving.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+const RootLayout = ({ children }: LayoutProps<"/">) => {
   return (
     <html lang="en">
       <body>
@@ -15,4 +15,5 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </body>
     </html>
   );
-}
+};
+export default RootLayout;

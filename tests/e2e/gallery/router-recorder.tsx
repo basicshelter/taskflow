@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useState } from "react";
 
-export function RouterRecorder({ children }: { children: ReactNode }) {
+export const RouterRecorder = ({ children }: { children: ReactNode }) => {
   const [replacement, setReplacement] = useState("");
   const [refreshes, setRefreshes] = useState(0);
 
@@ -31,4 +31,4 @@ export function RouterRecorder({ children }: { children: ReactNode }) {
       </div>
     </>
   );
-}
+};

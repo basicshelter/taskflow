@@ -7,7 +7,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
 }));
 
-function renderProjectSettings(isArchived = false) {
+const renderProjectSettings = (isArchived = false) => {
   return renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
       <ProjectSettings
@@ -18,7 +18,7 @@ function renderProjectSettings(isArchived = false) {
       />
     </QueryClientProvider>,
   );
-}
+};
 
 describe("project settings dialog", () => {
   it("provides project metadata controls and an archive confirmation", () => {

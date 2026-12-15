@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type SubmitEvent, useState } from "react";
 import styles from "@/app/auth.module.scss";
+import { getFieldErrors } from "@/helpers/auth-form.helper";
+import type { AuthMode } from "@/interfaces/auth.interface";
 import { authClient } from "@/lib/auth-client";
 import {
   type AuthField,
@@ -11,9 +13,7 @@ import {
   signUpSchema,
 } from "@/lib/auth-validation";
 
-type AuthMode = "sign-in" | "sign-up";
-
-export function AuthForm({ mode }: { mode: AuthMode }) {
+export const AuthForm = ({ mode }: { mode: AuthMode }) => {
   const router = useRouter();
   const isSignUp = mode === "sign-up";
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -22,7 +22,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
     Partial<Record<AuthField, string>>
   >({});
 
-  async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
+  const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     setErrorMessage("");
     setFieldErrors({});
@@ -80,7 +80,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
     } finally {
       setIsSubmitting(false);
     }
-  }
+  };
 
   return (
     <main className={styles.page}>
@@ -242,22 +242,4 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
       </div>
     </main>
   );
-}
-
-function getFieldErrors(
-  issues: { path: PropertyKey[]; message: string }[],
-): Partial<Record<AuthField, string>> {
-  const errors: Partial<Record<AuthField, string>> = {};
-
-  for (const issue of issues) {
-    const field = issue.path[0];
-    if (
-      (field === "name" || field === "email" || field === "password") &&
-      !errors[field]
-    ) {
-      errors[field] = issue.message;
-    }
-  }
-
-  return errors;
-}
+};

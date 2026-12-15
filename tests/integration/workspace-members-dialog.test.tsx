@@ -22,9 +22,9 @@ const members = [
   },
 ];
 
-function renderWorkspaceSettings(
+const renderWorkspaceSettings = (
   currentUserRole: "OWNER" | "ADMIN" | "MEMBER",
-) {
+) => {
   return renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
       <WorkspaceSettings
@@ -35,7 +35,7 @@ function renderWorkspaceSettings(
       />
     </QueryClientProvider>,
   );
-}
+};
 
 describe("workspace member dialog", () => {
   it("provides an accessible settings button and ordered workspace controls", () => {

@@ -28,13 +28,13 @@ beforeEach(() => {
   });
 });
 
-function createRequest(body: string) {
+const createRequest = (body: string) => {
   return new Request(`http://localhost/api/v1/projects/${projectId}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body,
   });
-}
+};
 
 describe("project management endpoint", () => {
   it("validates and updates project details", async () => {

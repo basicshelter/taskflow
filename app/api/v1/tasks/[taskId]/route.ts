@@ -23,7 +23,7 @@ type RouteContext = {
   params: Promise<{ taskId: string }>;
 };
 
-function parseTaskId(taskId: string) {
+const parseTaskId = (taskId: string) => {
   const parsedTaskId = z.uuid().safeParse(taskId);
 
   if (!parsedTaskId.success) {
@@ -31,7 +31,7 @@ function parseTaskId(taskId: string) {
   }
 
   return parsedTaskId.data;
-}
+};
 
 export const PATCH = withApiErrorHandling(
   async (request: Request, { params }: RouteContext) => {

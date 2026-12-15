@@ -23,13 +23,13 @@ beforeEach(() => {
   createTask.mockResolvedValue({ id: "task-1" });
 });
 
-function createRequest(body: string) {
+const createRequest = (body: string) => {
   return new Request(`http://localhost/api/v1/projects/${projectId}/tasks`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body,
   });
-}
+};
 
 describe("task creation endpoint", () => {
   it("creates a task with validated details for a workspace member", async () => {

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import styles from "./home.module.scss";
 
-export default function Forbidden() {
+const Forbidden = () => {
   return (
     <main className={`${styles.page} ${styles.forbiddenPage}`}>
       <section className={styles.forbiddenContent}>
@@ -17,4 +17,6 @@ export default function Forbidden() {
       </section>
     </main>
   );
-}
+};
+
+export { Forbidden as default };

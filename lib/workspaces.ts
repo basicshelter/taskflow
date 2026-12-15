@@ -10,7 +10,7 @@ type GetWorkspaceDetailsOptions = {
   direction?: ProjectPageDirection;
 };
 
-export async function redirectWorkspaceMembers(userId: string) {
+export const redirectWorkspaceMembers = async (userId: string) => {
   const membership = await prisma.workspaceMembership.findFirst({
     where: { userId },
     select: { workspaceId: true },
@@ -19,9 +19,9 @@ export async function redirectWorkspaceMembers(userId: string) {
   if (membership) {
     redirect("/workspaces");
   }
-}
+};
 
-export function getWorkspaceMemberships(userId: string) {
+export const getWorkspaceMemberships = (userId: string) => {
   return prisma.workspaceMembership.findMany({
     where: { userId },
     select: {
@@ -35,13 +35,13 @@ export function getWorkspaceMemberships(userId: string) {
     },
     orderBy: { createdAt: "asc" },
   });
-}
+};
 
-export async function getWorkspaceDetails(
+export const getWorkspaceDetails = async (
   workspaceId: string,
   userId: string,
   { cursor, direction = "next" }: GetWorkspaceDetailsOptions = {},
-) {
+) => {
   let validCursor = cursor;
 
   if (cursor) {
@@ -126,9 +126,11 @@ export async function getWorkspaceDetails(
         pageDirection === "previous" ? Boolean(validCursor) : hasExtraProject,
     },
   };
-}
+};
 
-export async function getWorkspaceMembersForWorkspaces(workspaceIds: string[]) {
+export const getWorkspaceMembersForWorkspaces = async (
+  workspaceIds: string[],
+) => {
   if (workspaceIds.length === 0) {
     return {};
   }
@@ -178,4 +180,4 @@ export async function getWorkspaceMembersForWorkspaces(workspaceIds: string[]) {
   }
 
   return memberLists;
-}
+};

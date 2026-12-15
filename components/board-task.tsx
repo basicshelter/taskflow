@@ -3,7 +3,7 @@
 import { useSortable } from "@dnd-kit/react/sortable";
 import { useCallback } from "react";
 import styles from "@/app/home.module.scss";
-import type { ProjectTask } from "@/interfaces/project.interfaces";
+import type { ProjectTask } from "@/interfaces/project.interface";
 
 export const BoardTask = ({
   index,
@@ -24,7 +24,7 @@ export const BoardTask = ({
     group: task.status,
     disabled,
   });
-  
+
   const sortableRef = useCallback(
     (element: HTMLLIElement | null) => {
       ref(element);

@@ -7,7 +7,7 @@ import type { TaskStatus } from "@/generated/prisma/enums";
 import {
   type ProjectTask,
   taskStatusLabels,
-} from "@/interfaces/project.interfaces";
+} from "@/interfaces/project.interface";
 import { BoardTask } from "./board-task";
 
 type BoardColumnProps = {

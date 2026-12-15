@@ -4,11 +4,11 @@ import { useState } from "react";
 import styles from "@/app/home.module.scss";
 import { authClient } from "@/lib/auth-client";
 
-export function SignOutButton() {
+export const SignOutButton = () => {
   const [errorMessage, setErrorMessage] = useState("");
   const [isSigningOut, setIsSigningOut] = useState(false);
 
-  async function handleSignOut() {
+  const handleSignOut = async () => {
     setErrorMessage("");
     setIsSigningOut(true);
 
@@ -31,7 +31,7 @@ export function SignOutButton() {
     } finally {
       setIsSigningOut(false);
     }
-  }
+  };
 
   return (
     <span className={styles.signOutArea}>
@@ -50,4 +50,4 @@ export function SignOutButton() {
       )}
     </span>
   );
-}
+};

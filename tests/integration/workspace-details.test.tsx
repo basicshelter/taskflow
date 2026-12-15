@@ -30,13 +30,13 @@ vi.mock("@/lib/workspaces", () => ({
   getWorkspaceDetails,
 }));
 
-function renderWorkspacePage(page: ReactNode) {
+const renderWorkspacePage = (page: ReactNode) => {
   return renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
       {page}
     </QueryClientProvider>,
   );
-}
+};
 
 beforeEach(() => {
   verifySession.mockResolvedValue({

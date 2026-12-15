@@ -1,23 +1,19 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
-import axios from "axios";
 import { useRouter } from "next/navigation";
 import { type SubmitEvent, useEffect, useId, useRef, useState } from "react";
 import styles from "@/app/home.module.scss";
+import {
+  getProjectActionErrorMessage,
+  performProjectAction,
+} from "@/helpers/project-settings.helper";
+import type {
+  ProjectAction,
+  ProjectUpdate,
+} from "@/interfaces/project-settings.interface";
 
-type ProjectUpdate = {
-  id: string;
-  name: string;
-  description: string | null;
-  archivedAt: string | null;
-};
-
-type ProjectAction =
-  | { kind: "update"; name: string; description: string | null }
-  | { kind: "archive" };
-
-export function ProjectSettings({
+export const ProjectSettings = ({
   isArchived,
   projectDescription,
   projectId,
@@ -27,7 +23,7 @@ export function ProjectSettings({
   projectDescription: string | null;
   projectId: string;
   projectName: string;
-}) {
+}) => {
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const archiveDialogRef = useRef<HTMLDialogElement>(null);
@@ -70,7 +66,7 @@ export function ProjectSettings({
     else if (!isArchiveOpen && dialog.open) dialog.close();
   }, [isArchiveOpen]);
 
-  function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
+  const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (mutation.isPending) return;
 
@@ -79,7 +75,7 @@ export function ProjectSettings({
       name,
       description: description.trim() || null,
     });
-  }
+  };
 
   return (
     <div className={styles.projectSettingsContainer}>
@@ -252,35 +248,4 @@ export function ProjectSettings({
       )}
     </div>
   );
-}
-
-async function performProjectAction(
-  projectId: string,
-  action: ProjectAction,
-): Promise<ProjectUpdate> {
-  try {
-    const response = await axios.patch<ProjectUpdate>(
-      `/api/v1/projects/${projectId}`,
-      action.kind === "update"
-        ? { name: action.name, description: action.description }
-        : { archive: true },
-    );
-    return response.data;
-  } catch (error) {
-    throw new Error(getProjectActionErrorMessage(error), { cause: error });
-  }
-}
-
-function getProjectActionErrorMessage(error: unknown) {
-  if (axios.isAxiosError<{ error?: unknown }>(error)) {
-    const responseMessage = error.response?.data?.error;
-    if (typeof responseMessage === "string") return responseMessage;
-    return error.message || "Unable to update this project.";
-  }
-
-  if (error instanceof Error) {
-    return error.message || "Unable to update this project.";
-  }
-
-  return "Unable to update this project.";
-}
+};

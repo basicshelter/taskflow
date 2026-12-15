@@ -24,13 +24,13 @@ beforeEach(() => {
   renameWorkspace.mockReset();
 });
 
-function createRequest(method: string, body?: string) {
+const createRequest = (method: string, body?: string) => {
   return new Request(`http://localhost/api/v1/workspaces/${workspaceId}`, {
     method,
     headers: { "Content-Type": "application/json" },
     ...(body === undefined ? {} : { body }),
   });
-}
+};
 
 const context = { params: Promise.resolve({ workspaceId }) };
 

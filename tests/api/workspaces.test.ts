@@ -25,13 +25,13 @@ beforeEach(() => {
   createWorkspace.mockReset();
 });
 
-function createRequest(body: string) {
+const createRequest = (body: string) => {
   return new Request("http://localhost/api/v1/workspaces", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body,
   });
-}
+};
 
 describe("workspace creation endpoint", () => {
   it("requires authentication", async () => {

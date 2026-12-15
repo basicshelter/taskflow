@@ -26,7 +26,7 @@ beforeEach(() => {
   reorderTasks.mockReset().mockResolvedValue({ taskIds });
 });
 
-function createRequest(body: string) {
+const createRequest = (body: string) => {
   return new Request(
     `http://localhost/api/v1/projects/${projectId}/tasks/reorder`,
     {
@@ -35,7 +35,7 @@ function createRequest(body: string) {
       body,
     },
   );
-}
+};
 
 describe("task reordering endpoint", () => {
   it("validates and delegates a task order for a status", async () => {

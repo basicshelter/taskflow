@@ -25,13 +25,13 @@ beforeEach(() => {
   deleteTask.mockReset().mockResolvedValue(undefined);
 });
 
-function createRequest(method: string, body?: string) {
+const createRequest = (method: string, body?: string) => {
   return new Request(`http://localhost/api/v1/tasks/${taskId}`, {
     method,
     headers: { "Content-Type": "application/json" },
     ...(body !== undefined && { body }),
   });
-}
+};
 
 describe("task management endpoints", () => {
   it("validates and updates task fields for a workspace member", async () => {

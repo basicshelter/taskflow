@@ -95,7 +95,7 @@ const taskPriorities = [
   TaskPriority.URGENT,
 ];
 
-async function seed() {
+const seed = async () => {
   const usersWithHashes = await Promise.all(
     users.map(async (user) => ({
       ...user,
@@ -246,7 +246,7 @@ async function seed() {
       }
     }
   });
-}
+};
 
 seed()
   .catch((error: unknown) => {

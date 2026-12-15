@@ -1,27 +1,16 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
-import axios from "axios";
 import { useRouter } from "next/navigation";
 import { type SubmitEvent, useEffect, useId, useRef, useState } from "react";
 import styles from "@/app/home.module.scss";
+import { performMemberAction } from "@/helpers/workspace-settings.helper";
+import type {
+  MemberAction,
+  WorkspaceMember,
+} from "@/interfaces/workspace-settings.interface";
 
-type WorkspaceMember = {
-  userId: string;
-  name: string;
-  email: string;
-  role: "OWNER" | "ADMIN" | "MEMBER";
-};
-
-type MemberAction =
-  | { kind: "invite"; email: string }
-  | { kind: "update-role"; memberId: string; role: "ADMIN" | "MEMBER" }
-  | { kind: "remove"; memberId: string }
-  | { kind: "transfer-ownership"; newOwnerId: string }
-  | { kind: "rename-workspace"; name: string }
-  | { kind: "delete-workspace" };
-
-export function WorkspaceSettings({
+export const WorkspaceSettings = ({
   members,
   currentUserRole,
   workspaceId,
@@ -31,7 +20,7 @@ export function WorkspaceSettings({
   currentUserRole: "OWNER" | "ADMIN" | "MEMBER";
   workspaceId: string;
   workspaceName: string;
-}) {
+}) => {
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const deleteDialogRef = useRef<HTMLDialogElement>(null);
@@ -109,43 +98,43 @@ export function WorkspaceSettings({
     }
   }, [isDeleteOpen]);
 
-  function handleInvite(event: SubmitEvent<HTMLFormElement>) {
+  const handleInvite = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (memberMutation.isPending) {
       return;
     }
 
     memberMutation.mutate({ kind: "invite", email });
-  }
+  };
 
-  function handleRoleChange(memberId: string, value: string) {
+  const handleRoleChange = (memberId: string, value: string) => {
     if (value !== "ADMIN" && value !== "MEMBER") {
       return;
     }
 
     memberMutation.mutate({ kind: "update-role", memberId, role: value });
-  }
+  };
 
-  function handleRemove(memberId: string) {
+  const handleRemove = (memberId: string) => {
     memberMutation.mutate({ kind: "remove", memberId });
-  }
+  };
 
-  function handleTransferOwnership() {
+  const handleTransferOwnership = () => {
     if (!newOwnerId) {
       return;
     }
 
     memberMutation.mutate({ kind: "transfer-ownership", newOwnerId });
-  }
+  };
 
-  function handleRename(event: SubmitEvent<HTMLFormElement>) {
+  const handleRename = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (memberMutation.isPending) {
       return;
     }
 
     memberMutation.mutate({ kind: "rename-workspace", name });
-  }
+  };
 
   return (
     <div className={styles.workspaceMemberDialogContainer}>
@@ -422,62 +411,4 @@ export function WorkspaceSettings({
       )}
     </div>
   );
-}
-
-async function performMemberAction(
-  workspaceId: string,
-  action: MemberAction,
-): Promise<string | undefined> {
-  const workspacePath = `/api/v1/workspaces/${workspaceId}`;
-
-  try {
-    switch (action.kind) {
-      case "invite":
-        await axios.post(`${workspacePath}/members`, { email: action.email });
-        return;
-      case "update-role":
-        await axios.patch(`${workspacePath}/members/${action.memberId}`, {
-          role: action.role,
-        });
-        return;
-      case "remove":
-        await axios.delete(`${workspacePath}/members/${action.memberId}`);
-        return;
-      case "transfer-ownership":
-        await axios.post(`${workspacePath}/ownership`, {
-          newOwnerId: action.newOwnerId,
-        });
-        return;
-      case "rename-workspace": {
-        const response = await axios.patch<{ name: string }>(workspacePath, {
-          name: action.name,
-        });
-        return response.data.name;
-      }
-      case "delete-workspace":
-        await axios.delete(workspacePath);
-        return;
-    }
-  } catch (error) {
-    const message = getMemberActionErrorMessage(error);
-    throw new Error(message, { cause: error });
-  }
-}
-
-function getMemberActionErrorMessage(error: unknown) {
-  if (axios.isAxiosError<{ error?: unknown }>(error)) {
-    const responseMessage = error.response?.data?.error;
-
-    if (typeof responseMessage === "string") {
-      return responseMessage;
-    }
-
-    return error.message || "Unable to update workspace members.";
-  }
-
-  if (error instanceof Error) {
-    return error.message || "Unable to update workspace members.";
-  }
-
-  return "Unable to update workspace members.";
-}
+};

@@ -14,14 +14,14 @@ type AdaptiveListPageProps = {
   userName: string;
 };
 
-export function AdaptiveListPage({
+export const AdaptiveListPage = ({
   children,
   compactBackHref,
   compactBackLabel,
   context,
   pageTitle,
   userName,
-}: AdaptiveListPageProps) {
+}: AdaptiveListPageProps) => {
   const pageRef = useRef<HTMLElement>(null);
   const [isHeaderCollapsed, setIsHeaderCollapsed] = useState(false);
 
@@ -103,4 +103,4 @@ export function AdaptiveListPage({
       </footer>
     </main>
   );
-}
+};

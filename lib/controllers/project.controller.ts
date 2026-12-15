@@ -28,7 +28,7 @@ type CreateTaskInput = {
   dueDate?: Date | null;
 };
 
-export async function createTask({
+export const createTask = async ({
   projectId,
   userId,
   title,
@@ -36,7 +36,7 @@ export async function createTask({
   status = "TODO",
   priority = "MEDIUM",
   dueDate,
-}: CreateTaskInput) {
+}: CreateTaskInput) => {
   return prisma.$transaction(async (tx) => {
     const project = await tx.project.findUnique({
       where: { id: projectId },
@@ -85,7 +85,7 @@ export async function createTask({
       select: { id: true },
     });
   });
-}
+};
 
 type ReorderTasksInput = {
   projectId: string;
@@ -95,13 +95,13 @@ type ReorderTasksInput = {
   movedTask?: { id: string; fromStatus: TaskStatus };
 };
 
-export async function reorderTasks({
+export const reorderTasks = async ({
   projectId,
   userId,
   status,
   taskIds,
   movedTask,
-}: ReorderTasksInput) {
+}: ReorderTasksInput) => {
   return prisma.$transaction(async (tx) => {
     const project = await tx.project.findUnique({
       where: { id: projectId },
@@ -218,17 +218,17 @@ export async function reorderTasks({
 
     return { taskIds };
   });
-}
+};
 
 type ManageTaskInput = {
   taskId: string;
   userId: string;
 };
 
-async function requireTaskWorkspaceMember(
+const requireTaskWorkspaceMember = async (
   tx: Prisma.TransactionClient,
   { taskId, userId }: ManageTaskInput,
-) {
+) => {
   const task = await tx.task.findUnique({
     where: { id: taskId },
     select: {
@@ -264,7 +264,7 @@ async function requireTaskWorkspaceMember(
   }
 
   return task;
-}
+};
 
 type UpdateTaskInput = ManageTaskInput & {
   title?: string;
@@ -275,7 +275,7 @@ type UpdateTaskInput = ManageTaskInput & {
   assigneeId?: string | null;
 };
 
-export async function updateTask({
+export const updateTask = async ({
   taskId,
   userId,
   title,
@@ -284,7 +284,7 @@ export async function updateTask({
   priority,
   dueDate,
   assigneeId,
-}: UpdateTaskInput) {
+}: UpdateTaskInput) => {
   return prisma.$transaction(async (tx) => {
     const task = await requireTaskWorkspaceMember(tx, { taskId, userId });
 
@@ -328,14 +328,14 @@ export async function updateTask({
       },
     });
   });
-}
+};
 
-export async function deleteTask({ taskId, userId }: ManageTaskInput) {
+export const deleteTask = async ({ taskId, userId }: ManageTaskInput) => {
   return prisma.$transaction(async (tx) => {
     await requireTaskWorkspaceMember(tx, { taskId, userId });
     await tx.task.delete({ where: { id: taskId } });
   });
-}
+};
 
 type CreateProjectInput = {
   workspaceId: string;
@@ -348,11 +348,11 @@ type CreateProjectResult =
   | { kind: typeof ProjectErrorKind.PermissionDenied }
   | { kind: typeof ProjectErrorKind.Created; id: string };
 
-export async function createProject({
+export const createProject = async ({
   workspaceId,
   name,
   userId,
-}: CreateProjectInput): Promise<CreateProjectResult> {
+}: CreateProjectInput): Promise<CreateProjectResult> => {
   const workspace = await prisma.workspace.findUnique({
     where: { id: workspaceId },
     select: {
@@ -384,7 +384,7 @@ export async function createProject({
   });
 
   return { kind: ProjectErrorKind.Created, id: project.id };
-}
+};
 
 type UpdateProjectInput = {
   projectId: string;
@@ -394,13 +394,13 @@ type UpdateProjectInput = {
   archive?: true;
 };
 
-export async function updateProject({
+export const updateProject = async ({
   projectId,
   requesterId,
   name,
   description,
   archive,
-}: UpdateProjectInput) {
+}: UpdateProjectInput) => {
   return prisma.$transaction(async (tx) => {
     const project = await tx.project.findUnique({
       where: { id: projectId },
@@ -450,7 +450,7 @@ export async function updateProject({
       },
     });
   });
-}
+};
 
 type GetProjectDetailsInput = {
   projectId: string;
@@ -483,10 +483,10 @@ type GetProjectDetailsResult =
       workspaceId: string;
     };
 
-export async function getProjectDetails({
+export const getProjectDetails = async ({
   projectId,
   userId,
-}: GetProjectDetailsInput): Promise<GetProjectDetailsResult> {
+}: GetProjectDetailsInput): Promise<GetProjectDetailsResult> => {
   const projectReference = await prisma.project.findUnique({
     where: { id: projectId },
     select: { workspaceId: true },
@@ -589,4 +589,4 @@ export async function getProjectDetails({
     },
     workspaceId: project.workspaceId,
   };
-}
+};

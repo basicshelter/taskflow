@@ -7,7 +7,10 @@ type CreateWorkspaceInput = {
   userId: string;
 };
 
-export async function createWorkspace({ name, userId }: CreateWorkspaceInput) {
+export const createWorkspace = async ({
+  name,
+  userId,
+}: CreateWorkspaceInput) => {
   return prisma.workspace.create({
     data: {
       name,
@@ -21,17 +24,17 @@ export async function createWorkspace({ name, userId }: CreateWorkspaceInput) {
     },
     select: { id: true },
   });
-}
+};
 
 type ManageWorkspaceInput = {
   workspaceId: string;
   requesterId: string;
 };
 
-async function requireWorkspaceManager(
+const requireWorkspaceManager = async (
   tx: Prisma.TransactionClient,
   { workspaceId, requesterId }: ManageWorkspaceInput,
-) {
+) => {
   const workspace = await tx.workspace.findUnique({
     where: { id: workspaceId },
     select: {
@@ -56,12 +59,12 @@ async function requireWorkspaceManager(
   }
 
   return workspace;
-}
+};
 
-async function requireWorkspaceOwner(
+const requireWorkspaceOwner = async (
   tx: Prisma.TransactionClient,
   { workspaceId, requesterId }: ManageWorkspaceInput,
-) {
+) => {
   const workspace = await tx.workspace.findUnique({
     where: { id: workspaceId },
     select: { id: true, ownerId: true },
@@ -76,13 +79,13 @@ async function requireWorkspaceOwner(
   }
 
   return workspace;
-}
+};
 
-export async function renameWorkspace({
+export const renameWorkspace = async ({
   workspaceId,
   requesterId,
   name,
-}: ManageWorkspaceInput & { name: string }) {
+}: ManageWorkspaceInput & { name: string }) => {
   return prisma.$transaction(async (tx) => {
     const workspace = await requireWorkspaceManager(tx, {
       workspaceId,
@@ -95,12 +98,12 @@ export async function renameWorkspace({
       select: { id: true, name: true },
     });
   });
-}
+};
 
-export async function deleteWorkspace({
+export const deleteWorkspace = async ({
   workspaceId,
   requesterId,
-}: ManageWorkspaceInput) {
+}: ManageWorkspaceInput) => {
   return prisma.$transaction(async (tx) => {
     const workspace = await requireWorkspaceOwner(tx, {
       workspaceId,
@@ -109,13 +112,13 @@ export async function deleteWorkspace({
 
     await tx.workspace.delete({ where: { id: workspace.id } });
   });
-}
+};
 
-export async function inviteWorkspaceMember({
+export const inviteWorkspaceMember = async ({
   workspaceId,
   requesterId,
   email,
-}: ManageWorkspaceInput & { email: string }) {
+}: ManageWorkspaceInput & { email: string }) => {
   return prisma.$transaction(async (tx) => {
     await requireWorkspaceManager(tx, { workspaceId, requesterId });
 
@@ -151,9 +154,9 @@ export async function inviteWorkspaceMember({
       select: { userId: true, role: true },
     });
   });
-}
+};
 
-export async function updateWorkspaceMemberRole({
+export const updateWorkspaceMemberRole = async ({
   workspaceId,
   requesterId,
   memberId,
@@ -161,7 +164,7 @@ export async function updateWorkspaceMemberRole({
 }: ManageWorkspaceInput & {
   memberId: string;
   role: "ADMIN" | "MEMBER";
-}) {
+}) => {
   return prisma.$transaction(async (tx) => {
     const workspace = await requireWorkspaceManager(tx, {
       workspaceId,
@@ -193,13 +196,13 @@ export async function updateWorkspaceMemberRole({
       select: { userId: true, role: true },
     });
   });
-}
+};
 
-export async function removeWorkspaceMember({
+export const removeWorkspaceMember = async ({
   workspaceId,
   requesterId,
   memberId,
-}: ManageWorkspaceInput & { memberId: string }) {
+}: ManageWorkspaceInput & { memberId: string }) => {
   return prisma.$transaction(async (tx) => {
     const workspace = await requireWorkspaceManager(tx, {
       workspaceId,
@@ -229,13 +232,13 @@ export async function removeWorkspaceMember({
       },
     });
   });
-}
+};
 
-export async function transferWorkspaceOwnership({
+export const transferWorkspaceOwnership = async ({
   workspaceId,
   requesterId,
   newOwnerId,
-}: ManageWorkspaceInput & { newOwnerId: string }) {
+}: ManageWorkspaceInput & { newOwnerId: string }) => {
   return prisma.$transaction(async (tx) => {
     const workspace = await requireWorkspaceOwner(tx, {
       workspaceId,
@@ -286,4 +289,4 @@ export async function transferWorkspaceOwnership({
       data: { ownerId: newOwnerId },
     });
   });
-}
+};

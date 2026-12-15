@@ -7,7 +7,7 @@ import {
 } from "@/lib/controllers/workspace.controller";
 import { prisma } from "@/lib/prisma";
 
-async function createWorkspaceGraph() {
+const createWorkspaceGraph = async () => {
   const workspaceId = randomUUID();
   const projectIds = [randomUUID(), randomUUID()];
   const ownerId = `workspace-test-owner-${randomUUID()}`;
@@ -44,14 +44,17 @@ async function createWorkspaceGraph() {
   });
 
   return { workspaceId, projectIds, ownerId };
-}
+};
 
-async function cleanWorkspaceGraph(workspaceId: string, projectIds: string[]) {
+const cleanWorkspaceGraph = async (
+  workspaceId: string,
+  projectIds: string[],
+) => {
   await prisma.task.deleteMany({ where: { projectId: { in: projectIds } } });
   await prisma.project.deleteMany({ where: { workspaceId } });
   await prisma.workspaceMembership.deleteMany({ where: { workspaceId } });
   await prisma.workspace.deleteMany({ where: { id: workspaceId } });
-}
+};
 
 afterAll(async () => {
   await prisma.$disconnect();

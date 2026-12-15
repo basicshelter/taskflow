@@ -20,7 +20,7 @@ type RouteContext = {
   params: Promise<{ workspaceId: string }>;
 };
 
-function parseWorkspaceId(workspaceId: string) {
+const parseWorkspaceId = (workspaceId: string) => {
   const parsedWorkspaceId = z.uuid().safeParse(workspaceId);
 
   if (!parsedWorkspaceId.success) {
@@ -28,7 +28,7 @@ function parseWorkspaceId(workspaceId: string) {
   }
 
   return parsedWorkspaceId.data;
-}
+};
 
 export const PATCH = withApiErrorHandling(
   async (request: Request, { params }: RouteContext) => {

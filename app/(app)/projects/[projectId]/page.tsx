@@ -9,11 +9,11 @@ import {
 
 export const instant = false;
 
-export default async function ProjectDetailsPage({
+const ProjectDetailsPage = async ({
   params,
 }: {
   params: Promise<{ projectId: string }>;
-}) {
+}) => {
   const { projectId } = await params;
   const { user } = await verifySession();
   const parsedProjectId = z.uuid().safeParse(projectId);
@@ -42,4 +42,5 @@ export default async function ProjectDetailsPage({
       userName={user.name || user.email}
     />
   );
-}
+};
+export default ProjectDetailsPage;

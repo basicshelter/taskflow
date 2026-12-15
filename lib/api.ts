@@ -53,15 +53,15 @@ export class HttpError extends Error {
   }
 }
 
-export function mapApplicationError(kind: ApplicationErrorKind): HttpError {
+export const mapApplicationError = (kind: ApplicationErrorKind): HttpError => {
   const mapping = APPLICATION_ERROR_HTTP_MAPPINGS[kind];
 
   return new HttpError(mapping.message, mapping.status);
-}
+};
 
-export function withApiErrorHandling<Args extends unknown[]>(
+export const withApiErrorHandling = <Args extends unknown[]>(
   handler: (...args: Args) => Promise<Response>,
-): (...args: Args) => Promise<Response> {
+): ((...args: Args) => Promise<Response>) => {
   return async (...args) => {
     try {
       return await handler(...args);
@@ -80,9 +80,9 @@ export function withApiErrorHandling<Args extends unknown[]>(
       );
     }
   };
-}
+};
 
-export async function requireUserId(request: Request): Promise<string> {
+export const requireUserId = async (request: Request): Promise<string> => {
   const session = await auth.api.getSession({ headers: request.headers });
 
   if (!session) {
@@ -90,22 +90,22 @@ export async function requireUserId(request: Request): Promise<string> {
   }
 
   return session.user.id;
-}
+};
 
-export async function readJsonBody(request: Request): Promise<unknown> {
+export const readJsonBody = async (request: Request): Promise<unknown> => {
   try {
     return await request.json();
   } catch {
     throw new HttpError(HttpErrorMessage.InvalidJsonBody, 400);
   }
-}
+};
 
-export function validateInput<Schema extends z.ZodType>(
+export const validateInput = <Schema extends z.ZodType>(
   schema: Schema,
   value: unknown,
   message: string,
   status = 400,
-): z.output<Schema> {
+): z.output<Schema> => {
   const input = schema.safeParse(value);
 
   if (!input.success) {
@@ -113,4 +113,4 @@ export function validateInput<Schema extends z.ZodType>(
   }
 
   return input.data;
-}
+};

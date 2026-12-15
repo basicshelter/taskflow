@@ -4,7 +4,6 @@ import { DragDropProvider } from "@dnd-kit/react";
 import { isSortable } from "@dnd-kit/react/sortable";
 import { useMutation } from "@tanstack/react-query";
 import axios from "axios";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   type FocusEvent,
@@ -14,13 +13,13 @@ import {
   useState,
 } from "react";
 import styles from "@/app/home.module.scss";
-import { SignOutButton } from "@/components/sign-out-button";
+import { CreateTaskDialog } from "@/components/create-task-dialog";
+import { ProjectBoardHeader } from "@/components/project-board-header";
+import { TaskDetailsDialog } from "@/components/task-details-dialog";
 import type { TaskPriority, TaskStatus } from "@/generated/prisma/client";
 import { formatDateInput } from "@/helpers/date.helper";
 import { isTaskPriority, isTaskStatus } from "@/helpers/task.helper";
 import {
-  getTaskCreateErrorMessage,
-  getTaskMutationErrorMessage,
   getTaskOrderErrorMessage,
   TaskCreateError,
   TaskMutationError,
@@ -30,16 +29,15 @@ import {
   type ProjectBoardProps,
   type ProjectTask,
   type TaskUpdateInput,
-  taskPriorityLabels,
   taskStatusLabels,
-} from "@/interfaces/project.interfaces";
+} from "@/interfaces/project.interface";
 import { BoardColumn } from "./board-column";
 
-export function ProjectBoard({
+export const ProjectBoard = ({
   project,
   workspaceId,
   userName,
-}: ProjectBoardProps) {
+}: ProjectBoardProps) => {
   const router = useRouter();
   const [isHeaderCollapsed, setIsHeaderCollapsed] = useState(false);
   const [selectedTask, setSelectedTask] = useState<ProjectTask | null>(null);
@@ -52,10 +50,10 @@ export function ProjectBoard({
   const [boardTasks, setBoardTasks] = useState(project.tasks);
   const boardTasksRef = useRef(project.tasks);
   const dragStartTasksRef = useRef(project.tasks);
-  function updateBoardTasks(tasks: ProjectTask[]) {
+  const updateBoardTasks = (tasks: ProjectTask[]) => {
     boardTasksRef.current = tasks;
     setBoardTasks(tasks);
-  }
+  };
   useEffect(() => {
     boardTasksRef.current = project.tasks;
     setBoardTasks(project.tasks);
@@ -170,14 +168,14 @@ export function ProjectBoard({
     },
   });
 
-  function handleCreateTask(event: SubmitEvent<HTMLFormElement>) {
+  const handleCreateTask = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     createTask.mutate(new FormData(event.currentTarget));
-  }
+  };
 
-  function handleTaskFieldBlur(
+  const handleTaskFieldBlur = (
     event: FocusEvent<HTMLInputElement | HTMLSelectElement>,
-  ) {
+  ) => {
     if (!selectedTask || project.isArchived || updateTask.isPending) return;
 
     const { name, value } = event.currentTarget;
@@ -217,9 +215,9 @@ export function ProjectBoard({
     if (Object.keys(updates).length) {
       updateTask.mutate({ taskId: selectedTask.id, updates });
     }
-  }
+  };
 
-  function saveDescription() {
+  const saveDescription = () => {
     if (
       !selectedTask ||
       project.isArchived ||
@@ -233,7 +231,7 @@ export function ProjectBoard({
       taskId: selectedTask.id,
       updates: { description: descriptionDraft.trim() },
     });
-  }
+  };
 
   useEffect(() => {
     const dialog = taskDialogRef.current;
@@ -267,104 +265,14 @@ export function ProjectBoard({
 
   return (
     <main className={styles.projectPage}>
-      <header
-        className={`${styles.header} ${styles.projectPageHeader} ${
-          isHeaderCollapsed ? styles.projectPageHeaderCollapsed : ""
-        }`}
+      <ProjectBoardHeader
+        project={project}
+        workspaceId={workspaceId}
+        userName={userName}
+        isCollapsed={isHeaderCollapsed}
+        onCollapseChange={setIsHeaderCollapsed}
+        onCreateTask={() => setIsCreateDialogOpen(true)}
       >
-        <div className={styles.headerBrandGroup}>
-          <Link className={styles.brand} href="/" aria-label="Taskflow home">
-            <span className={styles.brandMark} aria-hidden="true">
-              <span />
-              <span />
-              <span />
-            </span>
-            taskflow
-          </Link>
-          <div className={`${styles.eyebrow} ${styles.headerContext}`}>
-            <span className={styles.statusDot} />
-            PROJECT
-          </div>
-        </div>
-        {isHeaderCollapsed && (
-          <div className={styles.compactProjectTitle}>
-            <Link
-              className={styles.compactWorkspaceLink}
-              href={`/workspaces/${workspaceId}`}
-            >
-              Workspace
-            </Link>
-            <span aria-hidden="true">/</span>
-            <span>{project.name}</span>
-            <button
-              aria-expanded={!isHeaderCollapsed}
-              className={styles.collapseHeaderButton}
-              onClick={() => setIsHeaderCollapsed(false)}
-              type="button"
-            >
-              Show header
-            </button>
-            {!project.isArchived && (
-              <button
-                className={`${styles.createTaskButton} ${styles.compactCreateTaskButton}`}
-                onClick={() => setIsCreateDialogOpen(true)}
-                type="button"
-              >
-                Create task
-              </button>
-            )}
-          </div>
-        )}
-        <div className={styles.account}>
-          <span className={styles.accountName}>{userName}</span>
-          <SignOutButton />
-        </div>
-      </header>
-
-      <section className={styles.projectDetails}>
-        {project.isArchived && (
-          <p className={styles.archivedProjectNotice} role="status">
-            This project is archived and read-only.
-          </p>
-        )}
-        {!isHeaderCollapsed && (
-          <div className={styles.projectIntro}>
-            <Link
-              className={styles.workspaceBackLink}
-              href={`/workspaces/${workspaceId}`}
-            >
-              ← Back to workspace
-            </Link>
-            <div className={styles.projectTitleLine}>
-              <div className={styles.projectHeading}>
-                <h1>{project.name}</h1>
-              </div>
-              <button
-                aria-expanded={!isHeaderCollapsed}
-                className={styles.collapseHeaderButton}
-                onClick={() => setIsHeaderCollapsed(true)}
-                type="button"
-              >
-                Collapse header
-              </button>
-            </div>
-            {project.description && (
-              <p className={styles.projectDescription}>{project.description}</p>
-            )}
-          </div>
-        )}
-
-        {!project.isArchived && !isHeaderCollapsed && (
-          <div className={styles.boardToolbar}>
-            <button
-              className={styles.createTaskButton}
-              onClick={() => setIsCreateDialogOpen(true)}
-              type="button"
-            >
-              Create task
-            </button>
-          </div>
-        )}
         <DragDropProvider
           onDragStart={() => {
             dragStartTasksRef.current = boardTasksRef.current;
@@ -537,289 +445,46 @@ export function ProjectBoard({
             })}
           </section>
         </DragDropProvider>
-      </section>
+      </ProjectBoardHeader>
 
-      <dialog
-        aria-labelledby="task-details-title"
-        className={`${styles.taskDialog} ${styles.taskDetailsDialog}`}
+      <TaskDetailsDialog
+        project={project}
+        selectedTask={selectedTask}
+        descriptionDraft={descriptionDraft}
+        isDeleteConfirming={isDeleteConfirming}
+        isUpdatePending={updateTask.isPending}
+        updateError={updateTask.isError ? updateTask.error : null}
+        isDeletePending={deleteTask.isPending}
+        deleteError={deleteTask.isError ? deleteTask.error : null}
+        dialogRef={taskDialogRef}
         onCancel={() => setSelectedTask(null)}
         onClose={() => {
           setSelectedTask(null);
           setIsDeleteConfirming(false);
         }}
-        ref={taskDialogRef}
-      >
-        {selectedTask && (
-          <form
-            className={styles.taskDialogContent}
-            key={selectedTask.id}
-            onSubmit={(event) => event.preventDefault()}
-          >
-            <header className={styles.taskDetailsHeader}>
-              <h2 id="task-details-title">{selectedTask.title}</h2>
-              <button
-                aria-label="Close task details"
-                className={styles.taskDialogClose}
-                onClick={() => setSelectedTask(null)}
-                type="button"
-              >
-                ×
-              </button>
-            </header>
-            <div className={styles.taskDetailsLayout}>
-              <section
-                aria-label="Task title and description"
-                className={styles.taskDetailsMain}
-              >
-                <label className={styles.taskFormField}>
-                  <span>Title</span>
-                  <input
-                    defaultValue={selectedTask.title}
-                    disabled={project.isArchived || updateTask.isPending}
-                    maxLength={200}
-                    name="title"
-                    onBlur={handleTaskFieldBlur}
-                    required
-                  />
-                </label>
-                <label
-                  className={`${styles.taskFormField} ${styles.taskDescriptionField}`}
-                >
-                  <span>Description</span>
-                  {descriptionDraft !== (selectedTask.description ?? "") && (
-                    <span className={styles.taskDescriptionUnsaved}>
-                      Unsaved changes
-                    </span>
-                  )}
-                  <textarea
-                    onChange={(event) =>
-                      setDescriptionDraft(event.currentTarget.value)
-                    }
-                    value={descriptionDraft}
-                    disabled={project.isArchived || updateTask.isPending}
-                    maxLength={2000}
-                    name="description"
-                    placeholder="Add a description..."
-                    rows={8}
-                  />
-                  {descriptionDraft !== (selectedTask.description ?? "") && (
-                    <button
-                      className={styles.taskDescriptionSave}
-                      disabled={project.isArchived || updateTask.isPending}
-                      onClick={saveDescription}
-                      type="button"
-                    >
-                      {updateTask.isPending ? "Saving..." : "Save description"}
-                    </button>
-                  )}
-                </label>
-              </section>
-              <aside
-                aria-label="Task information"
-                className={styles.taskDetailsSidebar}
-              >
-                <div className={styles.taskDetailsList}>
-                  <label className={styles.taskFormField}>
-                    <span>Status</span>
-                    <select
-                      defaultValue={selectedTask.status}
-                      disabled={project.isArchived || updateTask.isPending}
-                      name="status"
-                      onBlur={handleTaskFieldBlur}
-                    >
-                      {(Object.keys(taskStatusLabels) as TaskStatus[]).map(
-                        (status) => (
-                          <option key={status} value={status}>
-                            {taskStatusLabels[status]}
-                          </option>
-                        ),
-                      )}
-                    </select>
-                  </label>
-                  <label className={styles.taskFormField}>
-                    <span>Priority</span>
-                    <select
-                      defaultValue={selectedTask.priority}
-                      disabled={project.isArchived || updateTask.isPending}
-                      name="priority"
-                      onBlur={handleTaskFieldBlur}
-                    >
-                      {(Object.keys(taskPriorityLabels) as TaskPriority[]).map(
-                        (priority) => (
-                          <option key={priority} value={priority}>
-                            {taskPriorityLabels[priority]}
-                          </option>
-                        ),
-                      )}
-                    </select>
-                  </label>
-                  <label className={styles.taskFormField}>
-                    <span>Due date</span>
-                    <input
-                      defaultValue={formatDateInput(selectedTask.dueDate)}
-                      disabled={project.isArchived || updateTask.isPending}
-                      name="dueDate"
-                      onBlur={handleTaskFieldBlur}
-                      type="date"
-                    />
-                  </label>
-                  <label className={styles.taskFormField}>
-                    <span>Assignee</span>
-                    <select
-                      defaultValue={selectedTask.assigneeId ?? ""}
-                      disabled={project.isArchived || updateTask.isPending}
-                      name="assigneeId"
-                      onBlur={handleTaskFieldBlur}
-                    >
-                      <option value="">Unassigned</option>
-                      {project.workspaceMembers.map((member) => (
-                        <option key={member.id} value={member.id}>
-                          {member.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <div className={styles.taskFormField}>
-                    <span>Creator</span>
-                    <p>{selectedTask.creatorName || "Unavailable"}</p>
-                  </div>
-                </div>
-              </aside>
-            </div>
-            {updateTask.isPending && (
-              <p className={styles.taskSaveStatus} role="status">
-                Saving changes...
-              </p>
-            )}
-            {updateTask.isError && (
-              <p className={styles.taskCreateError} role="alert">
-                {getTaskMutationErrorMessage(updateTask.error, "update")}
-              </p>
-            )}
-            {deleteTask.isError && (
-              <p className={styles.taskCreateError} role="alert">
-                {getTaskMutationErrorMessage(deleteTask.error, "delete")}
-              </p>
-            )}
-            {!project.isArchived && (
-              <footer className={styles.taskEditActions}>
-                {isDeleteConfirming ? (
-                  <div className={styles.taskDeleteConfirmation}>
-                    <span>Delete this task?</span>
-                    <button
-                      className={styles.taskDeleteButton}
-                      disabled={deleteTask.isPending}
-                      onClick={() => deleteTask.mutate(selectedTask.id)}
-                      type="button"
-                    >
-                      {deleteTask.isPending ? "Deleting..." : "Confirm delete"}
-                    </button>
-                    <button
-                      className={styles.taskCancelButton}
-                      disabled={deleteTask.isPending}
-                      onClick={() => setIsDeleteConfirming(false)}
-                      type="button"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    className={styles.taskDeleteButton}
-                    disabled={updateTask.isPending || deleteTask.isPending}
-                    onClick={() => setIsDeleteConfirming(true)}
-                    type="button"
-                  >
-                    Delete task
-                  </button>
-                )}
-              </footer>
-            )}
-          </form>
-        )}
-      </dialog>
-
-      <dialog
-        aria-labelledby="create-task-title"
-        className={styles.taskDialog}
+        onFieldBlur={handleTaskFieldBlur}
+        onDescriptionChange={setDescriptionDraft}
+        onSaveDescription={saveDescription}
+        onRequestDelete={() => setIsDeleteConfirming(true)}
+        onConfirmDelete={() => {
+          if (selectedTask) {
+            deleteTask.mutate(selectedTask.id);
+          }
+        }}
+        onCancelDelete={() => setIsDeleteConfirming(false)}
+      />
+      <CreateTaskDialog
+        dialogRef={createDialogRef}
+        formRef={createFormRef}
+        isPending={createTask.isPending}
+        error={createTask.isError ? createTask.error : null}
+        onSubmit={handleCreateTask}
         onCancel={() => {
           setIsCreateDialogOpen(false);
           createTask.reset();
         }}
         onClose={() => setIsCreateDialogOpen(false)}
-        ref={createDialogRef}
-      >
-        <form
-          className={styles.taskDialogContent}
-          onSubmit={handleCreateTask}
-          ref={createFormRef}
-        >
-          <div className={styles.taskDialogHeader}>
-            <h2 id="create-task-title">Create task</h2>
-            <button
-              aria-label="Close create task dialog"
-              className={styles.taskDialogClose}
-              onClick={() => {
-                setIsCreateDialogOpen(false);
-                createTask.reset();
-              }}
-              type="button"
-            >
-              ×
-            </button>
-          </div>
-          <label className={styles.taskFormField}>
-            <span>Title</span>
-            <input autoFocus maxLength={200} name="title" required />
-          </label>
-          <label className={styles.taskFormField}>
-            <span>Description</span>
-            <textarea maxLength={2000} name="description" rows={4} />
-          </label>
-          <div className={styles.taskFormRow}>
-            <label className={styles.taskFormField}>
-              <span>Status</span>
-              <select defaultValue="TODO" name="status">
-                {(Object.keys(taskStatusLabels) as TaskStatus[]).map(
-                  (status) => (
-                    <option key={status} value={status}>
-                      {taskStatusLabels[status]}
-                    </option>
-                  ),
-                )}
-              </select>
-            </label>
-            <label className={styles.taskFormField}>
-              <span>Priority</span>
-              <select defaultValue="MEDIUM" name="priority">
-                {(Object.keys(taskPriorityLabels) as TaskPriority[]).map(
-                  (priority) => (
-                    <option key={priority} value={priority}>
-                      {taskPriorityLabels[priority]}
-                    </option>
-                  ),
-                )}
-              </select>
-            </label>
-          </div>
-          <label className={styles.taskFormField}>
-            <span>Due date</span>
-            <input name="dueDate" type="date" />
-          </label>
-          <button
-            className={styles.createTaskButton}
-            disabled={createTask.isPending}
-            type="submit"
-          >
-            {createTask.isPending ? "Creating task..." : "Create task"}
-          </button>
-          {createTask.isError && (
-            <p className={styles.taskCreateError} role="alert">
-              {getTaskCreateErrorMessage(createTask.error)}
-            </p>
-          )}
-        </form>
-      </dialog>
+      />
     </main>
   );
-}
+};

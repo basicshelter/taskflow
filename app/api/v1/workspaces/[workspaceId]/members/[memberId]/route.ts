@@ -20,7 +20,7 @@ type RouteContext = {
   params: Promise<{ workspaceId: string; memberId: string }>;
 };
 
-function parseRouteIds(workspaceId: string, memberId: string) {
+const parseRouteIds = (workspaceId: string, memberId: string) => {
   const parsedWorkspaceId = z.uuid().safeParse(workspaceId);
   const parsedMemberId = z.string().min(1).safeParse(memberId);
 
@@ -29,7 +29,7 @@ function parseRouteIds(workspaceId: string, memberId: string) {
   }
 
   return { workspaceId: parsedWorkspaceId.data, memberId: parsedMemberId.data };
-}
+};
 
 export const PATCH = withApiErrorHandling(
   async (request: Request, { params }: RouteContext) => {
