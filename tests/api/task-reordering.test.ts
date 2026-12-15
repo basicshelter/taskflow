@@ -53,6 +53,26 @@ describe("task reordering endpoint", () => {
     });
   });
 
+  it("accepts a moved task in the destination status order", async () => {
+    const movedTask = {
+      id: taskIds[0],
+      fromStatus: "IN_PROGRESS" as const,
+    };
+    const response = await PATCH(
+      createRequest(JSON.stringify({ status: "DONE", taskIds, movedTask })),
+      context,
+    );
+
+    expect(response.status).toBe(200);
+    expect(reorderTasks).toHaveBeenCalledWith({
+      projectId,
+      userId: "member-1",
+      status: "DONE",
+      taskIds,
+      movedTask,
+    });
+  });
+
   it("rejects malformed task orders and invalid project IDs", async () => {
     const invalidBody = await PATCH(
       createRequest(JSON.stringify({ status: "BLOCKED", taskIds })),

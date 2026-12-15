@@ -12,6 +12,12 @@ import { reorderTasks } from "@/lib/controllers/project.controller";
 const reorderTasksSchema = z.object({
   status: z.enum(["TODO", "IN_PROGRESS", "IN_REVIEW", "DONE"]),
   taskIds: z.array(z.uuid()),
+  movedTask: z
+    .object({
+      id: z.uuid(),
+      fromStatus: z.enum(["TODO", "IN_PROGRESS", "IN_REVIEW", "DONE"]),
+    })
+    .optional(),
 });
 
 type RouteContext = {

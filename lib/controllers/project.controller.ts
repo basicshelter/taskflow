@@ -92,6 +92,7 @@ type ReorderTasksInput = {
   userId: string;
   status: TaskStatus;
   taskIds: string[];
+  movedTask?: { id: string; fromStatus: TaskStatus };
 };
 
 export async function reorderTasks({
@@ -99,6 +100,7 @@ export async function reorderTasks({
   userId,
   status,
   taskIds,
+  movedTask,
 }: ReorderTasksInput) {
   return prisma.$transaction(async (tx) => {
     const project = await tx.project.findUnique({
@@ -133,6 +135,10 @@ export async function reorderTasks({
       throw new HttpError("Task order contains duplicate tasks.", 400);
     }
 
+    if (movedTask && movedTask.fromStatus === status) {
+      throw new HttpError("A moved task must change status.", 400);
+    }
+
     const tasks = await tx.task.findMany({
       where: { projectId, status },
       select: { id: true },
@@ -140,8 +146,8 @@ export async function reorderTasks({
     const requestedTaskIds = new Set(taskIds);
 
     if (
-      tasks.length !== taskIds.length ||
-      tasks.some((task) => !requestedTaskIds.has(task.id))
+      tasks.some((task) => !requestedTaskIds.has(task.id)) ||
+      taskIds.length !== tasks.length + (movedTask ? 1 : 0)
     ) {
       throw new HttpError(
         "Task order must include every task in the selected status.",
@@ -149,16 +155,61 @@ export async function reorderTasks({
       );
     }
 
-    const updates = await Promise.all(
+    if (movedTask && !requestedTaskIds.has(movedTask.id)) {
+      throw new HttpError(
+        "The moved task must be included in the destination order.",
+        400,
+      );
+    }
+
+    let sourceTaskIds: string[] = [];
+    if (movedTask) {
+      const sourceTasks = await tx.task.findMany({
+        where: { projectId, status: movedTask.fromStatus },
+        select: { id: true },
+      });
+
+      if (!sourceTasks.some((task) => task.id === movedTask.id)) {
+        throw new HttpError(
+          "The moved task is not in the specified source status.",
+          400,
+        );
+      }
+
+      sourceTaskIds = sourceTasks
+        .map((task) => task.id)
+        .filter((id) => id !== movedTask.id);
+    }
+
+    const destinationUpdates = await Promise.all(
       taskIds.map((id, position) =>
         tx.task.updateMany({
-          where: { id, projectId, status },
+          where: {
+            id,
+            projectId,
+            status: id === movedTask?.id ? movedTask.fromStatus : status,
+          },
+          data: {
+            position,
+            ...(id === movedTask?.id && { status }),
+          },
+        }),
+      ),
+    );
+
+    const sourceUpdates = await Promise.all(
+      sourceTaskIds.map((id, position) =>
+        tx.task.updateMany({
+          where: { id, projectId, status: movedTask?.fromStatus },
           data: { position },
         }),
       ),
     );
 
-    if (updates.some(({ count }) => count !== 1)) {
+    if (
+      destinationUpdates.some(({ count }) => count !== 1) ||
+      sourceUpdates.some(({ count }) => count !== 1)
+    ) {
       throw new HttpError(
         "The task list changed while reordering. Please try again.",
         409,

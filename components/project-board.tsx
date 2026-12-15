@@ -50,7 +50,14 @@ export function ProjectBoard({
   const createFormRef = useRef<HTMLFormElement>(null);
   const [isDeleteConfirming, setIsDeleteConfirming] = useState(false);
   const [boardTasks, setBoardTasks] = useState(project.tasks);
+  const boardTasksRef = useRef(project.tasks);
+  const dragStartTasksRef = useRef(project.tasks);
+  function updateBoardTasks(tasks: ProjectTask[]) {
+    boardTasksRef.current = tasks;
+    setBoardTasks(tasks);
+  }
   useEffect(() => {
+    boardTasksRef.current = project.tasks;
     setBoardTasks(project.tasks);
   }, [project.tasks]);
   const createTask = useMutation<void, Error, FormData>({
@@ -140,13 +147,14 @@ export function ProjectBoard({
     {
       status: TaskStatus;
       taskIds: string[];
+      movedTask?: { id: string; fromStatus: TaskStatus };
       previousTasks: ProjectTask[];
     }
   >({
-    mutationFn: async ({ status, taskIds }) => {
+    mutationFn: async ({ status, taskIds, movedTask }) => {
       const response = await axios.patch(
         `/api/v1/projects/${project.id}/tasks/reorder`,
-        { status, taskIds },
+        { status, taskIds, ...(movedTask && { movedTask }) },
         { validateStatus: () => true },
       );
 
@@ -155,7 +163,7 @@ export function ProjectBoard({
       }
     },
     onError: (_error, { previousTasks }) => {
-      setBoardTasks(previousTasks);
+      updateBoardTasks(previousTasks);
     },
     onSuccess: () => {
       router.refresh();
@@ -358,47 +366,146 @@ export function ProjectBoard({
           </div>
         )}
         <DragDropProvider
+          onDragStart={() => {
+            dragStartTasksRef.current = boardTasksRef.current;
+          }}
           onDragOver={(event) => {
             const { source, target } = event.operation;
-            if (
-              isSortable(source) &&
-              isSortable(target) &&
-              source.initialGroup !== target.group
-            ) {
-              event.preventDefault();
-            }
-          }}
-          onDragEnd={(event) => {
-            if (event.canceled) return;
-
-            const { source } = event.operation;
             if (!isSortable(source)) return;
 
-            const { initialGroup, initialIndex, group, index } = source;
+            const destinationGroup = isSortable(target)
+              ? target.group
+              : target?.id;
             if (
-              typeof initialGroup !== "string" ||
-              !isTaskStatus(initialGroup) ||
-              initialGroup !== group ||
-              initialIndex === index
+              typeof destinationGroup !== "string" ||
+              !isTaskStatus(destinationGroup)
             ) {
               return;
             }
 
-            const previousTasks = boardTasks;
-            const reorderedColumn = boardTasks.filter(
-              (task) => task.status === initialGroup,
+            const currentTasks = boardTasksRef.current;
+            const movedTask = currentTasks.find(
+              (task) => task.id === source.id,
             );
-            const [movedTask] = reorderedColumn.splice(initialIndex, 1);
-            if (!movedTask) return;
-            reorderedColumn.splice(index, 0, movedTask);
+            if (!movedTask || movedTask.status === destinationGroup) return;
 
-            setBoardTasks([
-              ...boardTasks.filter((task) => task.status !== initialGroup),
-              ...reorderedColumn,
+            const sourceColumn = currentTasks.filter(
+              (task) =>
+                task.status === movedTask.status && task.id !== movedTask.id,
+            );
+            const destinationColumn = currentTasks.filter(
+              (task) =>
+                task.status === destinationGroup && task.id !== movedTask.id,
+            );
+            const targetCenterY = isSortable(target)
+              ? target.shape?.center.y
+              : undefined;
+            const sourceCenterY = event.operation.shape?.current.center.y;
+            const insertionIndex =
+              isSortable(target) &&
+              targetCenterY !== undefined &&
+              sourceCenterY !== undefined
+                ? target.index + Number(sourceCenterY > targetCenterY)
+                : destinationColumn.length;
+            const reorderedDestination = [...destinationColumn];
+            reorderedDestination.splice(insertionIndex, 0, {
+              ...movedTask,
+              status: destinationGroup,
+            });
+
+            updateBoardTasks([
+              ...currentTasks.filter(
+                (task) =>
+                  task.status !== movedTask.status &&
+                  task.status !== destinationGroup,
+              ),
+              ...sourceColumn,
+              ...reorderedDestination,
+            ]);
+          }}
+          onDragEnd={(event) => {
+            if (event.canceled) {
+              updateBoardTasks(dragStartTasksRef.current);
+              return;
+            }
+
+            const { source, target } = event.operation;
+            if (!isSortable(source)) return;
+
+            const destinationGroup = isSortable(target)
+              ? target.group
+              : target?.id;
+            if (
+              typeof destinationGroup !== "string" ||
+              !isTaskStatus(destinationGroup)
+            ) {
+              return;
+            }
+
+            const previousTasks = dragStartTasksRef.current;
+            const currentTasks = boardTasksRef.current;
+            const movedTask = previousTasks.find(
+              (task) => task.id === source.id,
+            );
+            if (!movedTask) return;
+
+            const initialGroup = movedTask.status;
+            const initialIndex = previousTasks
+              .filter((task) => task.status === initialGroup)
+              .findIndex((task) => task.id === movedTask.id);
+            const { index } = source;
+            if (initialGroup === destinationGroup && initialIndex === index) {
+              return;
+            }
+
+            const isMovingBetweenColumns = initialGroup !== destinationGroup;
+            const reorderedSource = currentTasks.filter(
+              (task) =>
+                task.status === initialGroup && task.id !== movedTask.id,
+            );
+            const destinationColumn = currentTasks.filter(
+              (task) =>
+                task.status === destinationGroup && task.id !== movedTask.id,
+            );
+            let insertionIndex = index;
+            if (isMovingBetweenColumns && !isSortable(target)) {
+              insertionIndex = destinationColumn.length;
+            } else if (
+              isMovingBetweenColumns &&
+              source.group !== destinationGroup &&
+              isSortable(target)
+            ) {
+              const targetCenterY = target.shape?.center.y;
+              const sourceCenterY = event.operation.shape?.current.center.y;
+              insertionIndex =
+                targetCenterY !== undefined && sourceCenterY !== undefined
+                  ? target.index + Number(sourceCenterY > targetCenterY)
+                  : destinationColumn.length;
+            }
+            const reorderedDestination = [...destinationColumn];
+            reorderedDestination.splice(
+              insertionIndex,
+              0,
+              isMovingBetweenColumns
+                ? { ...movedTask, status: destinationGroup }
+                : movedTask,
+            );
+
+            updateBoardTasks([
+              ...currentTasks.filter(
+                (task) =>
+                  task.status !== initialGroup &&
+                  task.status !== destinationGroup,
+              ),
+              ...(isMovingBetweenColumns ? reorderedSource : []),
+              ...reorderedDestination,
             ]);
             reorderTasks.mutate({
-              status: initialGroup,
-              taskIds: reorderedColumn.map((task) => task.id),
+              status: destinationGroup,
+              taskIds: reorderedDestination.map((task) => task.id),
+              ...(isMovingBetweenColumns && {
+                movedTask: { id: movedTask.id, fromStatus: initialGroup },
+              }),
               previousTasks,
             });
           }}

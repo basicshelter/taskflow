@@ -24,6 +24,7 @@ export const BoardTask = ({
     group: task.status,
     disabled,
   });
+  
   const sortableRef = useCallback(
     (element: HTMLLIElement | null) => {
       ref(element);

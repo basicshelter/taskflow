@@ -1,5 +1,81 @@
 import { expect, test } from "@playwright/test";
 
+test("moves a task across columns and saves its status and destination position", async ({
+  page,
+}) => {
+  const pageErrors: string[] = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+
+  let reorderRequest: {
+    status: string;
+    taskIds: string[];
+    movedTask?: { id: string; fromStatus: string };
+  } | null = null;
+  await page.route(
+    "**/api/v1/projects/project-1/tasks/reorder",
+    async (route) => {
+      reorderRequest = route.request().postDataJSON() as {
+        status: string;
+        taskIds: string[];
+        movedTask?: { id: string; fromStatus: string };
+      };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ taskIds: reorderRequest.taskIds }),
+      });
+    },
+  );
+  await page.goto("/?story=project/board");
+
+  const source = await page
+    .getByRole("region", { name: "In progress" })
+    .getByRole("heading", { name: "Build layout" })
+    .locator("..")
+    .boundingBox();
+  const destination = await page
+    .getByRole("region", { name: "Done" })
+    .getByRole("heading", { name: "Publish site" })
+    .locator("..")
+    .boundingBox();
+  const publishTask = page
+    .getByRole("region", { name: "Done" })
+    .getByRole("heading", { name: "Publish site" })
+    .locator("..");
+  if (!source || !destination) {
+    throw new Error("The source and destination tasks should be visible.");
+  }
+
+  await page.mouse.move(
+    source.x + source.width / 2,
+    source.y + source.height / 2,
+  );
+  await page.mouse.down();
+  await page.mouse.move(
+    destination.x + destination.width / 2,
+    destination.y + 2,
+    { steps: 8 },
+  );
+  await expect
+    .poll(async () => (await publishTask.boundingBox())?.y)
+    .toBeGreaterThan(destination.y);
+  await page.mouse.up();
+
+  await expect(
+    page
+      .getByRole("region", { name: "Done" })
+      .getByRole("heading", { name: "Build layout" }),
+  ).toBeVisible();
+  await expect
+    .poll(() => reorderRequest)
+    .toEqual({
+      status: "DONE",
+      taskIds: ["task-2", "task-4"],
+      movedTask: { id: "task-2", fromStatus: "IN_PROGRESS" },
+    });
+  expect(pageErrors).toEqual([]);
+});
+
 test("reorders tasks within a status column and saves the new order", async ({
   page,
 }) => {

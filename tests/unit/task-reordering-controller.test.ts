@@ -17,6 +17,7 @@ vi.mock("@/lib/prisma", () => ({
 const projectId = "00000000-0000-4000-8000-000000000002";
 const firstTaskId = "00000000-0000-4000-8000-000000000003";
 const secondTaskId = "00000000-0000-4000-8000-000000000004";
+const thirdTaskId = "00000000-0000-4000-8000-000000000005";
 const tx = {
   project: { findUnique: findProject },
   task: { findMany: findTasks, updateMany: updateTaskMany },
@@ -51,6 +52,37 @@ describe("reorder tasks controller", () => {
     expect(updateTaskMany).toHaveBeenNthCalledWith(2, {
       where: { id: firstTaskId, projectId, status: "TODO" },
       data: { position: 1 },
+    });
+  });
+
+  it("moves a task into the destination status and reindexes both columns", async () => {
+    findTasks.mockImplementation(({ where: { status } }) =>
+      Promise.resolve(
+        status === "DONE"
+          ? [{ id: secondTaskId }]
+          : [{ id: firstTaskId }, { id: thirdTaskId }],
+      ),
+    );
+
+    await reorderTasks({
+      projectId,
+      userId: "member-1",
+      status: "DONE",
+      taskIds: [firstTaskId, secondTaskId],
+      movedTask: { id: firstTaskId, fromStatus: "IN_PROGRESS" },
+    });
+
+    expect(updateTaskMany).toHaveBeenNthCalledWith(1, {
+      where: { id: firstTaskId, projectId, status: "IN_PROGRESS" },
+      data: { position: 0, status: "DONE" },
+    });
+    expect(updateTaskMany).toHaveBeenNthCalledWith(2, {
+      where: { id: secondTaskId, projectId, status: "DONE" },
+      data: { position: 1 },
+    });
+    expect(updateTaskMany).toHaveBeenNthCalledWith(3, {
+      where: { id: thirdTaskId, projectId, status: "IN_PROGRESS" },
+      data: { position: 0 },
     });
   });
 
