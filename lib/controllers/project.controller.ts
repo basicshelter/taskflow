@@ -87,6 +87,88 @@ export async function createTask({
   });
 }
 
+type ReorderTasksInput = {
+  projectId: string;
+  userId: string;
+  status: TaskStatus;
+  taskIds: string[];
+};
+
+export async function reorderTasks({
+  projectId,
+  userId,
+  status,
+  taskIds,
+}: ReorderTasksInput) {
+  return prisma.$transaction(async (tx) => {
+    const project = await tx.project.findUnique({
+      where: { id: projectId },
+      select: {
+        id: true,
+        archivedAt: true,
+        workspace: {
+          select: {
+            memberships: {
+              where: { userId },
+              select: { userId: true },
+            },
+          },
+        },
+      },
+    });
+
+    if (!project) {
+      throw new HttpError(HttpErrorMessage.ProjectNotFound, 404);
+    }
+
+    if (!project.workspace.memberships.length) {
+      throw new HttpError(HttpErrorMessage.MembershipRequired, 403);
+    }
+
+    if (project.archivedAt) {
+      throw new HttpError(HttpErrorMessage.ProjectArchived, 409);
+    }
+
+    if (new Set(taskIds).size !== taskIds.length) {
+      throw new HttpError("Task order contains duplicate tasks.", 400);
+    }
+
+    const tasks = await tx.task.findMany({
+      where: { projectId, status },
+      select: { id: true },
+    });
+    const requestedTaskIds = new Set(taskIds);
+
+    if (
+      tasks.length !== taskIds.length ||
+      tasks.some((task) => !requestedTaskIds.has(task.id))
+    ) {
+      throw new HttpError(
+        "Task order must include every task in the selected status.",
+        400,
+      );
+    }
+
+    const updates = await Promise.all(
+      taskIds.map((id, position) =>
+        tx.task.updateMany({
+          where: { id, projectId, status },
+          data: { position },
+        }),
+      ),
+    );
+
+    if (updates.some(({ count }) => count !== 1)) {
+      throw new HttpError(
+        "The task list changed while reordering. Please try again.",
+        409,
+      );
+    }
+
+    return { taskIds };
+  });
+}
+
 type ManageTaskInput = {
   taskId: string;
   userId: string;

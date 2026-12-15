@@ -21,6 +21,9 @@
     "db:push": "prisma db push"
   },
   "dependencies": {
+    "@dnd-kit/abstract": "^0.5.4",
+    "@dnd-kit/helpers": "^0.5.4",
+    "@dnd-kit/react": "^0.5.4",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "@tanstack/react-query": "^5.105.0",

@@ -1,5 +1,52 @@
 import { expect, test } from "@playwright/test";
 
+test("reorders tasks within a status column and saves the new order", async ({
+  page,
+}) => {
+  let reorderRequest: { status: string; taskIds: string[] } | null = null;
+  await page.route(
+    "**/api/v1/projects/project-1/tasks/reorder",
+    async (route) => {
+      reorderRequest = route.request().postDataJSON() as {
+        status: string;
+        taskIds: string[];
+      };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ taskIds: reorderRequest.taskIds }),
+      });
+    },
+  );
+  await page.goto("/?story=project/board");
+
+  const column = page.getByRole("region", { name: "To do" });
+  const tasks = column.locator("ul > li");
+  await expect(tasks).toHaveCount(2);
+  const source = await tasks.nth(1).boundingBox();
+  const target = await tasks.nth(0).boundingBox();
+  if (!source || !target) {
+    throw new Error("Both task cards should be visible before sorting.");
+  }
+
+  await page.mouse.move(
+    source.x + source.width / 2,
+    source.y + source.height / 2,
+  );
+  await page.mouse.down();
+  await page.mouse.move(
+    target.x + target.width / 2,
+    target.y + target.height / 2,
+    { steps: 8 },
+  );
+  await page.mouse.up();
+
+  await expect(tasks.nth(0)).toContainText("Plan launch");
+  await expect
+    .poll(() => reorderRequest)
+    .toEqual({ status: "TODO", taskIds: ["task-5", "task-1"] });
+});
+
 test("groups tasks into their status columns and collapses the project header", async ({
   page,
 }) => {

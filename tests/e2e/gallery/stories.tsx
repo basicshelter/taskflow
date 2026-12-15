@@ -79,6 +79,17 @@ function ProjectBoardStory() {
               assigneeName: null,
             },
             {
+              id: "task-5",
+              title: "Plan launch",
+              description: null,
+              status: "TODO",
+              priority: "LOW",
+              dueDate: null,
+              assigneeId: null,
+              creatorName: "Alex",
+              assigneeName: null,
+            },
+            {
               id: "task-2",
               title: "Build layout",
               description: "Build the responsive page layout.",

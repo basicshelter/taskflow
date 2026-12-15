@@ -1,5 +1,7 @@
 "use client";
 
+import { DragDropProvider } from "@dnd-kit/react";
+import { isSortable } from "@dnd-kit/react/sortable";
 import { useMutation } from "@tanstack/react-query";
 import axios from "axios";
 import Link from "next/link";
@@ -14,59 +16,24 @@ import {
 import styles from "@/app/home.module.scss";
 import { SignOutButton } from "@/components/sign-out-button";
 import type { TaskPriority, TaskStatus } from "@/generated/prisma/client";
-
-type ProjectTask = {
-  id: string;
-  title: string;
-  description: string | null;
-  status: TaskStatus;
-  priority: TaskPriority;
-  dueDate: Date | null;
-  assigneeId: string | null;
-  creatorName: string | null;
-  assigneeName: string | null;
-};
-
-type WorkspaceMember = {
-  id: string;
-  name: string;
-};
-
-type TaskUpdateInput = {
-  title?: string;
-  description?: string;
-  status?: TaskStatus;
-  priority?: TaskPriority;
-  dueDate?: string | null;
-  assigneeId?: string | null;
-};
-
-type ProjectBoardProps = {
-  project: {
-    id: string;
-    name: string;
-    description: string | null;
-    isArchived: boolean;
-    workspaceMembers: WorkspaceMember[];
-    tasks: ProjectTask[];
-  };
-  workspaceId: string;
-  userName: string;
-};
-
-const taskStatusLabels: Record<TaskStatus, string> = {
-  TODO: "To do",
-  IN_PROGRESS: "In progress",
-  IN_REVIEW: "In review",
-  DONE: "Done",
-};
-
-const taskPriorityLabels: Record<TaskPriority, string> = {
-  LOW: "Low",
-  MEDIUM: "Medium",
-  HIGH: "High",
-  URGENT: "Urgent",
-};
+import { formatDateInput } from "@/helpers/date.helper";
+import { isTaskPriority, isTaskStatus } from "@/helpers/task.helper";
+import {
+  getTaskCreateErrorMessage,
+  getTaskMutationErrorMessage,
+  getTaskOrderErrorMessage,
+  TaskCreateError,
+  TaskMutationError,
+  TaskOrderError,
+} from "@/helpers/task-error.helper";
+import {
+  type ProjectBoardProps,
+  type ProjectTask,
+  type TaskUpdateInput,
+  taskPriorityLabels,
+  taskStatusLabels,
+} from "@/interfaces/project.interfaces";
+import { BoardColumn } from "./board-column";
 
 export function ProjectBoard({
   project,
@@ -82,6 +49,10 @@ export function ProjectBoard({
   const createDialogRef = useRef<HTMLDialogElement>(null);
   const createFormRef = useRef<HTMLFormElement>(null);
   const [isDeleteConfirming, setIsDeleteConfirming] = useState(false);
+  const [boardTasks, setBoardTasks] = useState(project.tasks);
+  useEffect(() => {
+    setBoardTasks(project.tasks);
+  }, [project.tasks]);
   const createTask = useMutation<void, Error, FormData>({
     mutationFn: async (formData) => {
       const dueDate = String(formData.get("dueDate") ?? "");
@@ -163,6 +134,33 @@ export function ProjectBoard({
       router.refresh();
     },
   });
+  const reorderTasks = useMutation<
+    void,
+    Error,
+    {
+      status: TaskStatus;
+      taskIds: string[];
+      previousTasks: ProjectTask[];
+    }
+  >({
+    mutationFn: async ({ status, taskIds }) => {
+      const response = await axios.patch(
+        `/api/v1/projects/${project.id}/tasks/reorder`,
+        { status, taskIds },
+        { validateStatus: () => true },
+      );
+
+      if (response.status < 200 || response.status >= 300) {
+        throw new TaskOrderError(response.status);
+      }
+    },
+    onError: (_error, { previousTasks }) => {
+      setBoardTasks(previousTasks);
+    },
+    onSuccess: () => {
+      router.refresh();
+    },
+  });
 
   function handleCreateTask(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -191,7 +189,7 @@ export function ProjectBoard({
         break;
       case "priority":
         if (value !== selectedTask.priority && isTaskPriority(value)) {
-          updates = { priority: value };
+          updates = { priority: value as TaskPriority | undefined };
         }
         break;
       case "dueDate":
@@ -359,51 +357,79 @@ export function ProjectBoard({
             </button>
           </div>
         )}
+        <DragDropProvider
+          onDragOver={(event) => {
+            const { source, target } = event.operation;
+            if (
+              isSortable(source) &&
+              isSortable(target) &&
+              source.initialGroup !== target.group
+            ) {
+              event.preventDefault();
+            }
+          }}
+          onDragEnd={(event) => {
+            if (event.canceled) return;
 
-        <section className={styles.board} aria-label="Tasks by status">
-          {(Object.keys(taskStatusLabels) as TaskStatus[]).map((status) => {
-            const tasks = project.tasks.filter(
-              (task) => task.status === status,
-            );
+            const { source } = event.operation;
+            if (!isSortable(source)) return;
 
-            return (
-              <section
-                className={styles.boardColumn}
-                key={status}
-                aria-labelledby={`status-${status}`}
-              >
-                <header className={styles.boardColumnHeader}>
-                  <h2 id={`status-${status}`}>{taskStatusLabels[status]}</h2>
-                  <span>{tasks.length}</span>
-                </header>
-                {tasks.length > 0 ? (
-                  <ul className={styles.taskList}>
-                    {tasks.map((task) => (
-                      <li key={task.id}>
-                        <button
-                          className={styles.taskCard}
-                          onClick={() => {
-                            setIsDeleteConfirming(false);
-                            setDescriptionDraft(task.description ?? "");
-                            updateTask.reset();
-                            deleteTask.reset();
-                            setSelectedTask(task);
-                          }}
-                          type="button"
-                        >
-                          <h3>{task.title}</h3>
-                          {task.description && <p>{task.description}</p>}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className={styles.emptyColumn}>No tasks yet.</p>
-                )}
-              </section>
+            const { initialGroup, initialIndex, group, index } = source;
+            if (
+              typeof initialGroup !== "string" ||
+              !isTaskStatus(initialGroup) ||
+              initialGroup !== group ||
+              initialIndex === index
+            ) {
+              return;
+            }
+
+            const previousTasks = boardTasks;
+            const reorderedColumn = boardTasks.filter(
+              (task) => task.status === initialGroup,
             );
-          })}
-        </section>
+            const [movedTask] = reorderedColumn.splice(initialIndex, 1);
+            if (!movedTask) return;
+            reorderedColumn.splice(index, 0, movedTask);
+
+            setBoardTasks([
+              ...boardTasks.filter((task) => task.status !== initialGroup),
+              ...reorderedColumn,
+            ]);
+            reorderTasks.mutate({
+              status: initialGroup,
+              taskIds: reorderedColumn.map((task) => task.id),
+              previousTasks,
+            });
+          }}
+        >
+          {reorderTasks.isError && (
+            <p className={styles.taskCreateError} role="alert">
+              {getTaskOrderErrorMessage(reorderTasks.error)}
+            </p>
+          )}
+          <section className={styles.board} aria-label="Tasks by status">
+            {(Object.keys(taskStatusLabels) as TaskStatus[]).map((status) => {
+              const tasks = boardTasks.filter((task) => task.status === status);
+
+              return (
+                <BoardColumn
+                  key={status}
+                  status={status}
+                  tasks={tasks}
+                  isReordering={reorderTasks.isPending || project.isArchived}
+                  onTaskClick={(task) => {
+                    setIsDeleteConfirming(false);
+                    setDescriptionDraft(task.description ?? "");
+                    updateTask.reset();
+                    deleteTask.reset();
+                    setSelectedTask(task);
+                  }}
+                />
+              );
+            })}
+          </section>
+        </DragDropProvider>
       </section>
 
       <dialog
@@ -688,92 +714,5 @@ export function ProjectBoard({
         </form>
       </dialog>
     </main>
-  );
-}
-
-function formatDateInput(dueDate: Date | null) {
-  return dueDate ? new Date(dueDate).toISOString().slice(0, 10) : "";
-}
-
-function isTaskStatus(value: string): value is TaskStatus {
-  return Object.hasOwn(taskStatusLabels, value);
-}
-
-function isTaskPriority(value: string): value is TaskPriority {
-  return Object.hasOwn(taskPriorityLabels, value);
-}
-
-class TaskCreateError extends Error {
-  constructor(readonly status: number) {
-    super("Unable to create the task. Please try again.");
-  }
-}
-
-function getTaskCreateErrorMessage(error: Error) {
-  if (error instanceof TaskCreateError) {
-    if (error.status === 401) {
-      return "Please sign in again to create a task.";
-    }
-
-    if (error.status === 403) {
-      return "You must be a workspace member to create tasks.";
-    }
-
-    if (error.status === 404) {
-      return "This project could not be found.";
-    }
-
-    if (error.status === 409) {
-      return "Archived projects are read-only.";
-    }
-
-    if (error.status === 400) {
-      return "Enter a valid task title, description, status, priority, and due date.";
-    }
-
-    return "Unable to create the task. Please try again.";
-  }
-
-  return error.message || "Unable to create the task. Please try again.";
-}
-
-class TaskMutationError extends Error {
-  constructor(readonly status: number) {
-    super("Unable to update the task. Please try again.");
-  }
-}
-
-function getTaskMutationErrorMessage(
-  error: Error,
-  action: "update" | "delete",
-) {
-  const actionLabel = action === "update" ? "update" : "delete";
-
-  if (error instanceof TaskMutationError) {
-    if (error.status === 401) {
-      return `Please sign in again to ${actionLabel} this task.`;
-    }
-
-    if (error.status === 403) {
-      return "You must be a workspace member to manage tasks.";
-    }
-
-    if (error.status === 404) {
-      return "This task could not be found.";
-    }
-
-    if (error.status === 409) {
-      return "Archived projects are read-only.";
-    }
-
-    if (error.status === 400) {
-      return "Provide valid task details and assign only a workspace member.";
-    }
-
-    return `Unable to ${actionLabel} this task. Please try again.`;
-  }
-
-  return (
-    error.message || `Unable to ${actionLabel} this task. Please try again.`
   );
 }
