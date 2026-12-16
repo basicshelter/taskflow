@@ -36,7 +36,7 @@
 
 .header {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   display: flex;
   width: 100%;
   max-width: 1440px;
@@ -177,6 +177,136 @@
   color: #d7d9d1;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.taskSearch {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.taskSearchToggle {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border: 1px solid rgba(235, 239, 226, 0.13);
+  border-radius: 7px;
+  background: transparent;
+  color: #c1c4ba;
+  cursor: pointer;
+  transition: border-color 150ms ease, color 150ms ease;
+
+  &:hover {
+    border-color: rgba(197, 243, 108, 0.4);
+    color: #d1f58e;
+  }
+
+  svg {
+    width: 18px;
+    height: 18px;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-width: 1.7;
+  }
+}
+
+.taskSearchExpanded {
+  position: relative;
+  width: min(300px, 42vw);
+
+  > input {
+    width: 100%;
+    height: 38px;
+    padding: 0 12px;
+    border: 1px solid rgba(197, 243, 108, 0.4);
+    border-radius: 7px;
+    outline: none;
+    background: #191b17;
+    color: #f3f4ed;
+    font: inherit;
+
+    &::placeholder {
+      color: #858a7e;
+    }
+
+    &:focus {
+      border-color: #c5f36c;
+    }
+  }
+}
+
+.taskSearchSuggestions {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 8px);
+  right: 0;
+  width: max(100%, 320px);
+  max-height: min(420px, 65vh);
+  overflow: auto;
+  border: 1px solid rgba(235, 239, 226, 0.13);
+  border-radius: 9px;
+  background: #191b17;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.42);
+
+  > div {
+    padding: 5px;
+  }
+}
+
+.taskSearchSuggestion {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px 12px;
+  padding: 11px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #dce0d4;
+  cursor: pointer;
+  text-align: left;
+
+  &:hover,
+  &:focus-visible {
+    outline: none;
+    background: rgba(197, 243, 108, 0.08);
+  }
+}
+
+.taskSearchSuggestionTitle {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.taskSearchSuggestionContext {
+  overflow: hidden;
+  color: #9da294;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.taskSearchSuggestionStatus {
+  color: #b8cf91;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.taskSearchMessage,
+.taskSearchError {
+  margin: 0;
+  padding: 14px;
+  color: #a2a69a;
+  font-size: 11px;
+}
+
+.taskSearchError {
+  color: #f0a19a;
 }
 
 .signOutArea {

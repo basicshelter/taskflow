@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import styles from "@/app/home.module.scss";
 import { SignOutButton } from "@/components/sign-out-button";
+import { TaskSearch } from "@/components/task-search";
 import type { ProjectBoardProps } from "@/interfaces/project.interface";
 
 type ProjectBoardHeaderProps = {
@@ -78,6 +79,7 @@ export const ProjectBoardHeader = ({
         </div>
       )}
       <div className={styles.account}>
+        <TaskSearch />
         <span className={styles.accountName}>{userName}</span>
         <SignOutButton />
       </div>

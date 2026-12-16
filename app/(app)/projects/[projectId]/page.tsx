@@ -11,12 +11,17 @@ export const instant = false;
 
 const ProjectDetailsPage = async ({
   params,
+  searchParams,
 }: {
   params: Promise<{ projectId: string }>;
+  searchParams?: Promise<{ taskId?: string | string[] }>;
 }) => {
   const { projectId } = await params;
+  const query = (await searchParams) ?? {};
   const { user } = await verifySession();
   const parsedProjectId = z.uuid().safeParse(projectId);
+  const parsedTaskId =
+    typeof query.taskId === "string" ? z.uuid().safeParse(query.taskId) : null;
 
   if (!parsedProjectId.success) {
     notFound();
@@ -40,6 +45,7 @@ const ProjectDetailsPage = async ({
       project={result.project}
       workspaceId={result.workspaceId}
       userName={user.name || user.email}
+      initialTaskId={parsedTaskId?.success ? parsedTaskId.data : null}
     />
   );
 };

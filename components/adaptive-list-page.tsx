@@ -4,6 +4,7 @@ import Link from "next/link";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import styles from "@/app/home.module.scss";
 import { SignOutButton } from "@/components/sign-out-button";
+import { TaskSearch } from "@/components/task-search";
 
 type AdaptiveListPageProps = {
   children: ReactNode;
@@ -90,6 +91,7 @@ export const AdaptiveListPage = ({
           </div>
         )}
         <div className={styles.account}>
+          <TaskSearch />
           <span className={styles.accountName}>{userName}</span>
           <SignOutButton />
         </div>

@@ -37,6 +37,7 @@ export type ProjectBoardProps = {
   };
   workspaceId: string;
   userName: string;
+  initialTaskId?: string | null;
 };
 
 export const taskStatusLabels: Record<TaskStatus, string> = {

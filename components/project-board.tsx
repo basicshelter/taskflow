@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import {
   type FocusEvent,
   type SubmitEvent,
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -37,6 +38,7 @@ export const ProjectBoard = ({
   project,
   workspaceId,
   userName,
+  initialTaskId,
 }: ProjectBoardProps) => {
   const router = useRouter();
   const [isHeaderCollapsed, setIsHeaderCollapsed] = useState(false);
@@ -58,6 +60,21 @@ export const ProjectBoard = ({
     boardTasksRef.current = project.tasks;
     setBoardTasks(project.tasks);
   }, [project.tasks]);
+  useEffect(() => {
+    if (!initialTaskId) return;
+    const task = project.tasks.find(({ id }) => id === initialTaskId);
+    if (!task) return;
+    setIsDeleteConfirming(false);
+    setDescriptionDraft(task.description ?? "");
+    setSelectedTask(task);
+  }, [initialTaskId, project.tasks]);
+  const closeTaskDetails = useCallback(() => {
+    setSelectedTask(null);
+    setIsDeleteConfirming(false);
+    if (initialTaskId) {
+      router.replace(`/projects/${project.id}`, { scroll: false });
+    }
+  }, [initialTaskId, project.id, router]);
   const createTask = useMutation<void, Error, FormData>({
     mutationFn: async (formData) => {
       const dueDate = String(formData.get("dueDate") ?? "");
@@ -134,8 +151,7 @@ export const ProjectBoard = ({
       }
     },
     onSuccess: () => {
-      setSelectedTask(null);
-      setIsDeleteConfirming(false);
+      closeTaskDetails();
       router.refresh();
     },
   });
@@ -238,15 +254,14 @@ export const ProjectBoard = ({
     if (!dialog) return;
     const closeOnBackdrop = (event: MouseEvent) => {
       if (event.target === dialog) {
-        setSelectedTask(null);
-        setIsDeleteConfirming(false);
+        closeTaskDetails();
       }
     };
     dialog.addEventListener("click", closeOnBackdrop);
     if (selectedTask && !dialog.open) dialog.showModal();
     if (!selectedTask && dialog.open) dialog.close();
     return () => dialog.removeEventListener("click", closeOnBackdrop);
-  }, [selectedTask]);
+  }, [selectedTask, closeTaskDetails]);
 
   useEffect(() => {
     const dialog = createDialogRef.current;
@@ -457,11 +472,8 @@ export const ProjectBoard = ({
         isDeletePending={deleteTask.isPending}
         deleteError={deleteTask.isError ? deleteTask.error : null}
         dialogRef={taskDialogRef}
-        onCancel={() => setSelectedTask(null)}
-        onClose={() => {
-          setSelectedTask(null);
-          setIsDeleteConfirming(false);
-        }}
+        onCancel={closeTaskDetails}
+        onClose={closeTaskDetails}
         onFieldBlur={handleTaskFieldBlur}
         onDescriptionChange={setDescriptionDraft}
         onSaveDescription={saveDescription}
